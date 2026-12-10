@@ -70,6 +70,28 @@ diperiksa dan sering menentukan arah serangan berikutnya.
 
 Output mentah saja tidak cukup; yang penting cara membaca temuannya:
 
+Contohnya begini — output `mount` di Pod biasa, opsi filesystem-nya disingkat:
+
+```bash
+overlay on / type overlay (rw,relatime,...)
+proc on /proc type proc (rw,nosuid,nodev,noexec,relatime)
+sysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)
+tmpfs on /run/secrets/kubernetes.io/serviceaccount type tmpfs (rw,relatime,...)
+/dev/sda1 on /host type ext4 (rw,relatime,...)
+```
+
+Empat baris pertama muncul di hampir semua Pod: filesystem container,
+`proc`, `sysfs`, dan token ServiceAccount. Baris terakhir masalahnya. Block
+device host ter-mount di `/host` — volume `hostPath` yang memuat root
+filesystem node ke dalam container. Begitu baris seperti itu terlihat,
+isolasi ke bawah praktis sudah tidak ada: file host bisa dibaca langsung,
+tanpa `nsenter`, tanpa mount manual.
+
+Bandingkan dengan hasil `find`: socket runtime di path yang tidak biasa —
+`/var/run/docker.sock`, `/run/containerd/containerd.sock` — adalah pintu
+yang sama. Selama Pod aplikasi bisa bicara ke socket itu, siapa pun yang
+memegang shell di Pod tersebut memegang kendali runtime node.
+
 | Temuan | Bacaannya | Uji lanjutannya |
 | --- | --- | --- |
 | `CapEff` penuh (mask `000001ffffffffff`) | Pod berjalan nyaris privileged; semua capability umum aktif | Cek mount & device host — dua skenario di Bagian 2 terbuka |

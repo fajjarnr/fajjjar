@@ -98,6 +98,36 @@ jangan pernah mount `docker.sock` atau `containerd.sock` ke Pod aplikasi,
 dan perlakukan satu node sebagai satu blast radius — sebanyak itu pula
 seharusnya satu-satunya hal yang bisa disentuh satu Pod yang bocor.
 
+## Deteksi runtime: menangkap yang lolos
+
+Admission dan audit log menangkap niat; deteksi runtime menangkap perilaku.
+Pod berbahaya yang terlanjur jalan — dibuat sebelum kebijakan dipasang,
+atau oleh admin yang salah klik — tetap harus ketahuan dari perilakunya.
+
+Alat seperti Falco dan Tetragon memantau syscall dari node memakai eBPF.
+Untuk dua skenario di artikel ini, sinyal perilakunya khas dan berisik:
+
+- proses container memanggil `setns()` atau `unshare()` — upaya bergabung
+  ke namespace lain;
+- proses container memanggil `mount()` dengan source block device host,
+  misalnya `/dev/sda1`;
+- shell baru (`bash`, `sh`) muncul di container yang seharusnya tidak
+  punya shell;
+- proses container membaca path host di luar mount normalnya, seperti
+  `/var/lib/kubelet/pods/` atau `/etc/kubernetes/`.
+
+Daftar itu bukan tebakan: Falco membawa rule bawaan untuk perubahan
+namespace dan shell di container, dan rule "`mount()` dari container"
+mudah ditulis karena syscall tersebut nyaris tidak pernah sah untuk
+workload aplikasi.
+
+Respons setelah alert juga perlu disiapkan: cordon node, bunuh Pod-nya,
+putar token ServiceAccount yang sempat tersentuh di node itu, lalu periksa
+audit log API server untuk pemakaian identitas node dari `kubelet.conf` di
+luar jam normal. Escape ke host adalah event sekali jalan — siapa yang
+bergerak setelahnya jauh lebih penting daripada siapa yang pertama membuka
+pintu.
+
 > [!NOTE]
 > Sumber utama: pelajari detail
 > [MITRE ATT&CK T1611: Escape to Host](https://attack.mitre.org/techniques/T1611/)
