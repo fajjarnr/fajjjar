@@ -5,7 +5,7 @@ tags: ['kubernetes', 'security', 'containers', 'red-team']
 summary: 'You have a shell inside a Pod. Before escaping anything, map the two directions out: up to the API server with the ServiceAccount token, or down to the host through the kernel boundary.'
 authors: ['default']
 layout: PostLayout
-draft: true
+draft: false
 series: 'Kubernetes Red Teaming'
 seriesPart: 1
 ---
