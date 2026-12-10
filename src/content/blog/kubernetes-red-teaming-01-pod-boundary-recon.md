@@ -1,8 +1,8 @@
 ---
-title: 'Kubernetes Red Teaming, Part 1: Recon from Inside a Compromised Pod'
+title: 'Kubernetes Red Teaming, Bagian 1: Recon dari Dalam Pod yang Terkompromi'
 date: '2026-12-10'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
-summary: 'You have a shell inside a Pod. Before escaping anything, map the two directions out: up to the API server with the ServiceAccount token, or down to the host through the kernel boundary.'
+summary: 'Anda punya shell di dalam Pod yang terkompromi. Sebelum menjalankan exploit escape apa pun, petakan dulu dua arah keluarnya: ke atas menuju API server lewat token ServiceAccount, atau ke bawah menuju host menembus batas kernel.'
 authors: ['default']
 layout: PostLayout
 draft: false
@@ -10,28 +10,28 @@ series: 'Kubernetes Red Teaming'
 seriesPart: 1
 ---
 
-You have a shell inside a compromised Pod. Resist the urge to run an escape
-exploit immediately — first answer a cheaper question: *which way is out?*
-From inside a container there are two directions. **Up**: talk to the
-Kubernetes API server with the Pod's own credentials. **Down**: break through
-the kernel boundary onto the worker node. Discovery exists to tell you which
-of the two is actually open.
+Anda punya shell di dalam Pod yang terkompromi. Tahan dulu hasrat menjalankan
+exploit escape — jawab pertanyaan yang lebih murah: *yang mana jalan keluarnya?*
+Dari dalam container ada dua arah. **Ke atas**: berbicara ke Kubernetes API
+server memakai kredensial Pod itu sendiri. **Ke bawah**: menembus batas kernel
+menuju worker node. Fase discovery ada untuk menentukan mana dari keduanya
+yang benar-benar terbuka.
 
-## A container is a Linux process
+## Container adalah proses Linux
 
-From an attacker's perspective, a web shell in a Pod is a process in a
-restricted environment: namespaces limit what it can see, Linux capabilities
-limit what it can do. The goal of the discovery phase — mapped under
-*Discovery* in the
-[MITRE ATT&CK Containers matrix](https://attack.mitre.org/matrices/enterprise/containers/) —
-is to determine whether the useful path leads up to the control plane or down
-to the host.
+Dari sudut pandang penyerang, shell web di dalam Pod adalah sebuah proses di
+lingkungan terbatas: namespaces membatasi apa yang bisa dilihat, Linux
+capabilities membatasi apa yang bisa dilakukan. Tujuan fase discovery —
+dipetakan di bawah taktik *Discovery* pada
+[matriks MITRE ATT&CK Containers](https://attack.mitre.org/matrices/enterprise/containers/) —
+adalah menentukan apakah jalur berguna itu bergerak ke atas menuju control
+plane, atau ke bawah menuju host.
 
-## Moving up: the ServiceAccount token
+## Bergerak ke atas: token ServiceAccount
 
-Every Pod receives credentials for its ServiceAccount under
-`/var/run/secrets/kubernetes.io/serviceaccount/`. That token authenticates
-the Pod to the API server, so it is the primary target for
+Setiap Pod menerima kredensial ServiceAccount-nya di
+`/var/run/secrets/kubernetes.io/serviceaccount/`. Token itu yang
+mengautentikasi Pod ke API server, membuatnya jadi target utama untuk
 [OWASP K02 — Overly Permissive Authorization](https://kubernetes-top10.owasp.org/):
 
 ```bash
@@ -41,15 +41,17 @@ curl -sk -H "Authorization: Bearer $TOKEN" \
   https://$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT/api/v1/namespaces/$NS/secrets
 ```
 
-A `200` here changes the operation: you are no longer a process in a box, you
-are an identity with API permissions. What that identity may do — read
-Secrets, create Pods, bind roles — decides the rest of the engagement.
+Respons `200` di sini mengubah operasi: Anda bukan lagi sekadar proses di
+dalam kotak, Anda adalah sebuah identitas dengan izin API. Apa yang boleh
+dilakukan identitas itu — membaca Secrets, membuat Pod, mengikat Role —
+menentukan sisa engagement.
 
-## Moving down: auditing the kernel boundary
+## Bergerak ke bawah: audit batas kernel
 
-The same shell can audit the cage itself, which is how you spot
+Shell yang sama juga bisa mengaudit kandangnya sendiri, dan begitulah cara
+menemukan
 [OWASP K01 — Insecure Workload Configurations](https://kubernetes-top10.owasp.org/)
-without any external tooling:
+tanpa tooling eksternal apa pun:
 
 ```bash
 grep CapEff /proc/self/status
@@ -57,15 +59,15 @@ mount | grep -vE 'overlay|tmpfs|proc|sysfs|cgroup'
 find / -name "containerd.sock" -o -name "docker.sock" 2>/dev/null
 ```
 
-`CapEff` is your effective capability bitmask: a full mask means the Pod runs
-privileged-adjacent. Unexpected mounts — a `hostPath`, a runtime socket —
-are doors in the floor of the container. Each one is a candidate escape
-vector to test later, on purpose, rather than by accident.
+`CapEff` adalah bitmask capability efektif Anda: mask penuh berarti Pod
+berjalan nyaris privileged. Mount yang tidak biasa — `hostPath`, socket
+runtime — adalah pintu di lantai container. Masing-masing adalah kandidat
+vektor escape untuk diuji nanti, secara sengaja, bukan kebetulan.
 
 > [!NOTE]
-> Primary source: study the *Discovery* and *Privilege Escalation* tactics
-> in the [MITRE ATT&CK® Containers Matrix](https://attack.mitre.org/matrices/enterprise/containers/)
-> to see how the two directions above are mapped in real operations.
+> Sumber utama: pelajari taktik *Discovery* dan *Privilege Escalation* pada
+> [MITRE ATT&CK® Containers Matrix](https://attack.mitre.org/matrices/enterprise/containers/)
+> untuk melihat bagaimana dua arah di atas dipetakan dalam operasi nyata.
 
-Next in this series: what `privileged: true` and `hostPID: true` actually
-hand you, and how to turn them into a shell on the worker node.
+Berikutnya di series ini: apa yang sebenarnya diberikan `privileged: true`
+dan `hostPID: true`, dan bagaimana mengubahnya menjadi shell di worker node.
