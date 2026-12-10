@@ -55,7 +55,7 @@ const series = seriesFor(entry, allPosts);
 // Inside a series, prev/next follow the series and never leave it — the ends
 // are ends, not a jump back into the archive. Standalone posts walk the whole
 // archive in date order.
-const byDate = [...allPosts].sort((a, b) => a.data.date.valueOf() - b.data.date.valueOf());
+const byDate = allPosts.toSorted((a, b) => a.data.date.valueOf() - b.data.date.valueOf());
 const position = byDate.findIndex((p) => p.slug === entry.slug);
 const previous = series ? series.previous : position > 0 ? byDate[position - 1] : null;
 const next = series ? series.next : position < byDate.length - 1 ? byDate[position + 1] : null;

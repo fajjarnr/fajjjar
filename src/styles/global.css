@@ -4,12 +4,25 @@
 
 :root {
   --shadow-color: #111111;
+  --scrollbar-thumb: #111111;
+  --scrollbar-track: #FFFDF5;
+  color-scheme: light dark;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: auto;
   /* One arrival curve for the whole system. No bounce, no elastic: things
      land, they do not spring. */
   --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-feedback: 120ms;
   --dur-state: 200ms;
   --dur-settle: 380ms;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
 }
 
 html {
@@ -28,6 +41,8 @@ body {
 
 .dark {
   --shadow-color: rgba(255, 253, 245, 0.25);
+  --scrollbar-thumb: #FFFDF5;
+  --scrollbar-track: #111111;
 }
 
 .dark body {
@@ -127,23 +142,24 @@ body {
   color: #111111;
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 12px;
-}
-::-webkit-scrollbar-track {
-  background: #FFFDF5;
-}
-::-webkit-scrollbar-thumb {
-  background: #111111;
-  border: 2px solid #FFFDF5;
-}
-.dark ::-webkit-scrollbar-track {
-  background: #111111;
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: #FFFDF5;
-  border-color: #111111;
+/* Scrollbar styling: standard properties on :root above; the WebKit
+   pseudo-elements remain only as the fallback for browsers without
+   scrollbar-color support. */
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border: 2px solid var(--scrollbar-track);
+  }
 }
 
 /* Scroll reveal animation */
@@ -252,18 +268,27 @@ select {
   animation: boot-up 520ms var(--ease-arrive) both;
 }
 
-/* Sibling stagger: capped at 6 steps so a long list never makes the reader
-   wait for the last item. */
+/* Sibling stagger: capped so a long list never makes the reader wait for
+   the last item. sibling-index() where supported; the :nth-child rules
+   stay gated as the fallback for browsers without it. */
 .stagger > * {
   animation: boot-up 520ms var(--ease-arrive) both;
 }
 
-.stagger > :nth-child(1) { animation-delay: 0ms; }
-.stagger > :nth-child(2) { animation-delay: 60ms; }
-.stagger > :nth-child(3) { animation-delay: 120ms; }
-.stagger > :nth-child(4) { animation-delay: 180ms; }
-.stagger > :nth-child(5) { animation-delay: 240ms; }
-.stagger > :nth-child(6) { animation-delay: 300ms; }
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .stagger > * {
+    animation-delay: min(calc((sibling-index() - 1) * 60ms), 300ms);
+  }
+}
+
+@supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+  .stagger > :nth-child(1) { animation-delay: 0ms; }
+  .stagger > :nth-child(2) { animation-delay: 60ms; }
+  .stagger > :nth-child(3) { animation-delay: 120ms; }
+  .stagger > :nth-child(4) { animation-delay: 180ms; }
+  .stagger > :nth-child(5) { animation-delay: 240ms; }
+  .stagger > :nth-child(6) { animation-delay: 300ms; }
+}
 
 /* Control feedback: the search dialog settles down from above on the arrival
    curve, and the scroll-top button slides in from the edge it belongs to.
@@ -309,17 +334,26 @@ select {
   animation: slide-in-right var(--dur-settle) var(--ease-arrive) both;
 }
 
-/* Search results land in sequence: the readout body reports, then the hits. */
+/* Search results land in sequence: the readout body reports, then the hits.
+   Capped at 200ms, same sibling-index()/nth-child fallback split as .stagger. */
 #search-results > a {
   animation: boot-up 260ms var(--ease-arrive) both;
 }
 
-#search-results > a:nth-child(1) { animation-delay: 0ms; }
-#search-results > a:nth-child(2) { animation-delay: 40ms; }
-#search-results > a:nth-child(3) { animation-delay: 80ms; }
-#search-results > a:nth-child(4) { animation-delay: 120ms; }
-#search-results > a:nth-child(5) { animation-delay: 160ms; }
-#search-results > a:nth-child(n + 6) { animation-delay: 200ms; }
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  #search-results > a {
+    animation-delay: min(calc((sibling-index() - 1) * 40ms), 200ms);
+  }
+}
+
+@supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+  #search-results > a:nth-child(1) { animation-delay: 0ms; }
+  #search-results > a:nth-child(2) { animation-delay: 40ms; }
+  #search-results > a:nth-child(3) { animation-delay: 80ms; }
+  #search-results > a:nth-child(4) { animation-delay: 120ms; }
+  #search-results > a:nth-child(5) { animation-delay: 160ms; }
+  #search-results > a:nth-child(n + 6) { animation-delay: 200ms; }
+}
 
 /* Hover glow on primary buttons */
 .bg-pink:hover,

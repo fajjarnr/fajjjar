@@ -39,7 +39,11 @@ import { siteMetadata } from '../data/siteMetadata';
 
     toggle?.addEventListener('click', function() {
       var isDark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      var meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.content = isDark ? 'dark' : 'light';
+      try {
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      } catch (e) {}
       updateIcons();
     });
   })();
