@@ -17,6 +17,12 @@ const navigate = [
   { href: '/about', label: 'About' },
 ];
 
+const legal = [
+  { href: '/privacy-policy', label: 'Privacy Policy' },
+  { href: '/terms', label: 'Terms of Use' },
+  { href: '/contact', label: 'Contact' },
+];
+
 const topics = [
   { href: '/tags/astro', label: 'Astro' },
   { href: '/tags/guide', label: 'Guides' },
@@ -28,7 +34,7 @@ const columnLabel = 'font-mono text-xs font-bold uppercase tracking-tight text-i
 ---
 
 <footer class="border-t-4 border-ink bg-paper dark:border-paper dark:bg-ink">
-  <div class="mx-auto max-w-[1180px] px-4 py-12 sm:px-6">
+  <div class="mx-auto max-w-[1400px] px-4 py-12 sm:px-6">
     <!--
       Mobile: Navigate and Topics are peers, so they sit side by side and the
       brand block takes the full width above them. Three columns from `sm` up.
@@ -72,10 +78,20 @@ const columnLabel = 'font-mono text-xs font-bold uppercase tracking-tight text-i
       </nav>
     </div>
 
-    <div class="mt-10 border-t-2 border-ink pt-6 dark:border-paper">
+    <div class="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t-2 border-ink pt-6 dark:border-paper">
       <p class="text-sm font-bold text-ink/70 dark:text-paper/70">
         &copy; {year} {siteMetadata.author}. All rights reserved.
       </p>
+      <nav aria-labelledby="footer-legal">
+        <h2 id="footer-legal" class="sr-only">Legal</h2>
+        <ul class="flex flex-wrap gap-x-6">
+          {legal.map((link) => (
+            <li>
+              <a href={link.href} class={linkClass}>{link.label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   </div>
 </footer>

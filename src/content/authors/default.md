@@ -3,7 +3,6 @@ name: Fajar
 avatar: /static/images/avatar.svg
 occupation: DevOps / Platform Engineer
 company: PT Mastersystem Infotama
-email: fajar@example.com
 twitter: https://twitter.com/fajarcodes
 github: https://github.com/fajar
 linkedin: https://linkedin.com/in/fajar

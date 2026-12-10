@@ -21,7 +21,7 @@ const recent = posts.slice(1);
 <LayoutWrapper title={siteMetadata.homeTitle} titleIsComplete description={siteMetadata.description} url="/">
   <!-- Status bar: the positioning line, stated once, above the fold -->
   <div class="border-b-2 border-ink bg-yellow dark:border-paper">
-    <div class="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
+    <div class="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
       <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink">Focus</span>
       <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70">
         OpenShift · Multi-cluster · Automation
@@ -37,7 +37,7 @@ const recent = posts.slice(1);
   <!-- Topic filter strip -->
   {allTags.length > 0 && (
     <div class="border-b-2 border-ink bg-paper-muted dark:border-paper dark:bg-ink">
-      <div class="mx-auto max-w-[1180px] px-4 py-4 sm:px-6">
+      <div class="mx-auto max-w-[1400px] px-4 py-4 sm:px-6">
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-mono text-xs font-bold uppercase text-ink/70 dark:text-paper/70">Topics:</span>
           {allTags.slice(0, 4).map((tag) => (

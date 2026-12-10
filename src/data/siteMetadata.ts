@@ -15,7 +15,8 @@ export const siteMetadata = {
   siteRepo: 'https://github.com/fajar/fajjjar.my.id',
   siteLogo: '/static/images/logo.svg',
   socialBanner: '/static/images/og-default.png',
-  email: 'mailto:fajar@example.com',
+  // No public email is published yet; set a real address before applying for AdSense.
+  email: '',
   github: 'https://github.com/fajar',
   twitter: 'https://twitter.com/fajarcodes',
   linkedin: 'https://linkedin.com/in/fajar',

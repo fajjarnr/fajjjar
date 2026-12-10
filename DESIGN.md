@@ -76,7 +76,7 @@ spacing:
   container-inline-md: "24px"
   section-block: "32px"
   article-measure: "720px"
-  shell: "1180px"
+  shell: "1400px"
 components:
   button-primary:
     backgroundColor: "{colors.alert-magenta}"
@@ -194,13 +194,13 @@ A high-chroma signal palette on warm off-white stock, bound together by near-bla
 
 ## Layout
 
-A single 1180px shell (`max-w-[1180px]`) centred with 16px inline padding on mobile and 24px from `sm` up — article pages excepted (1400px, below). Every other page is built from `SectionContainer` blocks inside that shell — no full-bleed content except the hero band.
+A single 1400px shell (`max-w-[1400px]`) centred with 16px inline padding on mobile and 24px from `sm` up. Every page is built from `SectionContainer` blocks inside that shell — no full-bleed content except the hero band.
 
 The home page is a vertical stack of ruled bands: a yellow ticker strip, the hero, a topic-filter strip on Graph Shade, then SectionContainer blocks for featured, latest writing, and the focus callout. Each band is separated by a 2–4px black rule rather than whitespace alone.
 
 The home hero is a two-column grid from `lg` up: the positioning copy on the left (fluid), the topology schematic on the right at a 520px ceiling, 64px gap. Below `lg` it collapses to one column with the diagram under the call-to-action row.
 
-Article pages switch to a two-column grid at `lg` inside a wider 1400px container: a fluid main column and a fixed 360px sidebar (`lg:grid-cols-[1fr_360px]`, 40px gap) holding the sticky table of contents, tags, and share panel at `top-24`. Below `lg` the sidebar disappears entirely and the article takes the full width.
+Article pages switch to a two-column grid at `lg`: a fluid main column and a fixed 360px sidebar (`lg:grid-cols-[1fr_360px]`, 40px gap) holding the sticky table of contents, tags, and share panel at `top-24`. Below `lg` the sidebar disappears entirely and the article takes the full width.
 
 The article prose column sits directly on the graph-paper ground with no panel of its own. The reading progress hairline runs full-bleed across the top of the viewport, above the header, in Alert Magenta.
 
@@ -287,7 +287,7 @@ Border colour is Console Black in light theme and Chart Paper in dark, always vi
 - **Sidebar (article):** sticky at `top-24`, three bordered Panel White blocks — table of contents, tags, share. Hidden below `lg`.
 
 ### Signature Component: Ruled Section Band
-The recurring home-page pattern: a full-width band bounded by a 2–4px black rule, optionally tinted (Caution Yellow ticker, Graph Shade topic strip), containing a single 1180px-shell row. It is what gives the home page its specification-sheet rhythm and is the system's main structural signature — reach for it before inventing a new section container.
+The recurring home-page pattern: a full-width band bounded by a 2–4px black rule, optionally tinted (Caution Yellow ticker, Graph Shade topic strip), containing a single 1400px-shell row. It is what gives the home page its specification-sheet rhythm and is the system's main structural signature — reach for it before inventing a new section container.
 
 ### Signature Component: Console Readout
 The instrument vocabulary for *states*, not pages: an empty filter or search result set, a missing route, an unavailable index. A readout is a Panel White box (`.readout`) with a mono header row naming the signal in a bordered accent tag, then a mono body reporting machine values. `readout--info` is cyan (informational), `readout--fault` is red (nothing found or nothing available). `readout--flush` drops the frame and shadow for a readout that sits inside an existing panel.
@@ -315,7 +315,7 @@ The hero's second column: the positioning line drawn as the thing it describes. 
 - **Do** set machine-produced text (dates, counts, reading time, tags, badges) in uppercase JetBrains Mono at 0.75rem/700.
 - **Do** pair every accent colour with a text label; colour reinforces meaning, it never carries it alone.
 - **Do** set ink on accent, never accent on accent, and keep the pairing at or above 4.5:1.
-- **Do** use the 1180px shell and `SectionContainer` for page structure, and the 720px measure for article body.
+- **Do** use the 1400px shell and `SectionContainer` for page structure, and a fluid article column beside the fixed sidebar.
 - **Do** report states through a console readout — a named signal tag plus the machine values — and keep the reader's own data in its original case.
 
 ### Don't:

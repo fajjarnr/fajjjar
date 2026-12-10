@@ -1,0 +1,70 @@
+---
+import { getEntry } from 'astro:content';
+import LayoutWrapper from '../../components/LayoutWrapper.astro';
+import SocialIcons from '../../components/SocialIcons.astro';
+
+const author = await getEntry('authors', 'default');
+const { github, twitter, linkedin } = author.data;
+---
+
+<LayoutWrapper
+  title="Contact"
+  description="Ways to reach Fajar: social handles for questions, corrections, and collaboration."
+  url="/contact/"
+>
+  <div class="mx-auto max-w-[760px] px-4 py-12 sm:px-6">
+    <div class="mb-10 border-b-4 border-ink pb-4 dark:border-paper">
+      <h1 class="font-display text-4xl font-black uppercase tracking-tight text-ink dark:text-paper sm:text-5xl">
+        Contact
+      </h1>
+      <p class="mt-3 font-bold text-ink/70 dark:text-paper/70">
+        Questions, corrections, and collaboration — reach out on any of these.
+      </p>
+    </div>
+
+    <div class="border-2 border-ink bg-white p-6 shadow-brutal-lg dark:border-paper dark:bg-ink sm:p-8">
+      <p class="font-bold text-ink dark:text-paper">
+        This site is static and deliberately has no contact form: nothing you type into a form on
+        this domain is collected or stored. Message directly on one of these platforms instead —
+        they are the fastest route to a reply.
+      </p>
+      <div class="mt-6">
+        <SocialIcons links={{ github, twitter, linkedin }} />
+      </div>
+      <ul class="mt-6 space-y-2 font-bold text-ink/70 dark:text-paper/70">
+        <li>
+          <strong class="text-ink dark:text-paper">X / Twitter:</strong>{' '}
+          <a href={twitter} target="_blank" rel="noopener noreferrer" class="underline decoration-2 underline-offset-4 hover:decoration-4">
+            @fajarcodes
+          </a>{' '}
+          — quick questions and article discussion.
+        </li>
+        <li>
+          <strong class="text-ink dark:text-paper">GitHub:</strong>{' '}
+          <a href={github} target="_blank" rel="noopener noreferrer" class="underline decoration-2 underline-offset-4 hover:decoration-4">
+            github.com/fajar
+          </a>{' '}
+          — code, issues, and pull requests for the projects published here.
+        </li>
+        <li>
+          <strong class="text-ink dark:text-paper">LinkedIn:</strong>{' '}
+          <a href={linkedin} target="_blank" rel="noopener noreferrer" class="underline decoration-2 underline-offset-4 hover:decoration-4">
+            linkedin.com/in/fajar
+          </a>{' '}
+          — professional inquiries.
+        </li>
+      </ul>
+    </div>
+
+    <div class="mt-8 border-2 border-ink bg-yellow p-6 shadow-brutal-md dark:border-paper sm:p-8">
+      <h2 class="font-display text-lg font-black uppercase tracking-tight text-ink">
+        Before you ask about reproduction steps
+      </h2>
+      <p class="mt-3 font-bold text-ink/80">
+        Security articles on this site come with the lab setup they were measured in. If something
+        does not reproduce, include your Kubernetes/OpenShift version, runtime, and the exact
+        manifest you used — that is usually the whole difference.
+      </p>
+    </div>
+  </div>
+</LayoutWrapper>
