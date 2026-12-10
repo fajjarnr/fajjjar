@@ -392,6 +392,70 @@ select {
   font-style: normal;
 }
 
+/* GitHub alerts (remark-github-blockquote-alert): boxed callouts, one fill
+   per type from the palette. Ink text clears AA on every fill (5.6:1 worst
+   case); links stay ink because the prose magenta falls to 2.7:1 on NOTE
+   cyan. A plain blockquote keeps the yellow treatment above. */
+.prose .markdown-alert {
+  border: 2px solid #111111;
+  box-shadow: 5px 5px 0 var(--shadow-color);
+  color: #111111;
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+}
+
+.prose .markdown-alert p {
+  margin: 0;
+}
+
+.prose .markdown-alert p + p {
+  margin-top: 0.75rem;
+}
+
+.prose .markdown-alert-title {
+  align-items: center;
+  display: flex;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  gap: 0.5rem;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+}
+
+.prose .markdown-alert-title svg {
+  flex: none;
+}
+
+.prose .markdown-alert-note {
+  background: #00D9FF;
+}
+
+.prose .markdown-alert-tip {
+  background: #22F06B;
+}
+
+.prose .markdown-alert-important {
+  background: #A66CFF;
+}
+
+.prose .markdown-alert-warning {
+  background: #FFE500;
+}
+
+.prose .markdown-alert-caution {
+  background: #FF4B3E;
+}
+
+.prose .markdown-alert a {
+  color: #111111;
+}
+
+.dark .prose .markdown-alert {
+  border-color: #FFFDF5;
+}
+
 .prose table {
   width: 100%;
   border-collapse: collapse;
