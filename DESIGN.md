@@ -194,13 +194,13 @@ A high-chroma signal palette on warm off-white stock, bound together by near-bla
 
 ## Layout
 
-A single 1180px shell (`max-w-[1180px]`) centred with 16px inline padding on mobile and 24px from `sm` up. Every page is built from `SectionContainer` blocks inside that shell — no full-bleed content except the hero band.
+A single 1180px shell (`max-w-[1180px]`) centred with 16px inline padding on mobile and 24px from `sm` up — article pages excepted (1400px, below). Every other page is built from `SectionContainer` blocks inside that shell — no full-bleed content except the hero band.
 
 The home page is a vertical stack of ruled bands: a yellow ticker strip, the hero, a topic-filter strip on Graph Shade, then SectionContainer blocks for featured, latest writing, and the focus callout. Each band is separated by a 2–4px black rule rather than whitespace alone.
 
 The home hero is a two-column grid from `lg` up: the positioning copy on the left (fluid), the topology schematic on the right at a 520px ceiling, 64px gap. Below `lg` it collapses to one column with the diagram under the call-to-action row.
 
-Article pages switch to a two-column grid at `lg`: a fluid main column and a fixed 320px sidebar (`lg:grid-cols-[1fr_320px]`, 40px gap) holding the sticky table of contents, tags, and share panel at `top-24`. Below `lg` the sidebar disappears entirely and the article takes the full width.
+Article pages switch to a two-column grid at `lg` inside a wider 1400px container: a fluid main column and a fixed 360px sidebar (`lg:grid-cols-[1fr_360px]`, 40px gap) holding the sticky table of contents, tags, and share panel at `top-24`. Below `lg` the sidebar disappears entirely and the article takes the full width.
 
 The article prose column sits directly on the graph-paper ground with no panel of its own. The reading progress hairline runs full-bleed across the top of the viewport, above the header, in Alert Magenta.
 
