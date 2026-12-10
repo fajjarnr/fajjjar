@@ -14,7 +14,8 @@ Shell di dalam Pod yang terkompromi adalah titik awal, bukan hasil akhir.
 Langkah berikutnya bukan langsung mencoba escape, tapi memetakan dulu jalan
 keluarnya. Ada dua arah: ke atas, ke API server memakai kredensial Pod itu
 sendiri; atau ke bawah, menembus isolasi container menuju worker node. Fase
-discovery bertugas menjawab: arah mana yang terbuka?
+discovery di sini murah dan cepat — semua perintahnya jalan di shell Pod
+standar, termasuk busybox bawaan image minimal, tanpa menginstal apa pun.
 
 ## Container itu proses Linux biasa
 
@@ -24,6 +25,8 @@ proses itu; capabilities membatasi apa yang bisa dilakukannya. [MITRE
 ATT&CK Containers](https://attack.mitre.org/matrices/enterprise/containers/)
 menempatkan pekerjaan memetakan batas ini di taktik *Discovery*: menentukan
 apakah jalur berguna bergerak ke control plane lewat API, atau turun ke host.
+Jawaban atas pertanyaan itu menentukan seluruh sisa engagement, jadi jangan
+tebak — periksa.
 
 ## Jalur ke atas: token ServiceAccount
 
@@ -41,8 +44,10 @@ curl -sk -H "Authorization: Bearer $TOKEN" \
 
 Kalau responsnya `200`, situasinya berubah. Posisinya bukan lagi sekadar
 proses di dalam container, melainkan identitas yang punya izin di API — bisa
-membaca Secrets, membuat Pod, atau yang lebih parah. Izin itulah yang
-menentukan langkah selanjutnya.
+membaca Secrets, membuat Pod, atau yang lebih parah. Respons `403` juga
+informasi, bukan kegagalan total: token itu ada, hanya izinnya yang sempit.
+Apa yang sebenarnya boleh dilakukan token tersebut — termasuk tiga jalur
+naiknya sampai `cluster-admin` — dibedah di Bagian 3.
 
 ## Jalur ke bawah: audit batas kernel
 
@@ -57,10 +62,53 @@ mount | grep -vE 'overlay|tmpfs|proc|sysfs|cgroup'
 find / -name "containerd.sock" -o -name "docker.sock" 2>/dev/null
 ```
 
-`CapEff` menunjukkan capability efektif proses. Mask penuh berarti Pod
-nyaris privileged. Mount yang tidak biasa — `hostPath`, socket runtime —
-itu pintu di lantai container: calon jalur escape yang tinggal diuji satu
-per satu.
+`CapEff` menunjukkan capability efektif proses. Mount yang tidak biasa juga
+langsung terlihat setelah mount standar disaring keluar. Keduanya murah
+diperiksa dan sering menentukan arah serangan berikutnya.
+
+## Cara membaca hasil audit
+
+Output mentah saja tidak cukup; yang penting cara membaca temuannya:
+
+| Temuan | Bacaannya | Uji lanjutannya |
+| --- | --- | --- |
+| `CapEff` penuh (mask `000001ffffffffff`) | Pod berjalan nyaris privileged; semua capability umum aktif | Cek mount & device host — dua skenario di Bagian 2 terbuka |
+| Mount `hostPath` dari root host, misalnya `/` atau `/etc` | Filesystem host terekspos langsung ke container | Baca file host lewat mount itu; tidak perlu exploit |
+| Socket runtime terlihat (`docker.sock`, `containerd.sock`) | Siapa pun yang bisa bicara ke socket itu pada dasarnya mengendalikan node | Uji akses tulis ke socket dari shell |
+| Mount hanya standar, `CapEff` kecil | Isolasi kernel tampak rapi | Fokus ke jalur ke atas; turun lewat kernel berarti cari celah lain |
+
+Dua baris pertama adalah temuan paling berharga. Container yang privileged
+atau me-mount root host pada dasarnya sudah setengah keluar — tinggal
+mengambil langkah yang disengaja, bukan menembus tembok apa pun.
+
+## Dari temuan ke keputusan
+
+Recon yang baik berakhir dengan keputusan, bukan daftar output. Empat
+pertanyaan ini cukup untuk memilih arah:
+
+1. Token ServiceAccount bisa apa? Baca Secrets saja, atau bisa membuat Pod
+   dan mengikat Role?
+2. `CapEff` memuat `CAP_SYS_ADMIN`? Tanpa itu, `nsenter` dan `mount()`
+   ditolak kernel.
+3. Ada mount host atau socket runtime yang terekspos?
+4. Seberapa ketat admission di cluster ini? Pod Security Standards level
+   `restricted` menolak konfigurasi berbahaya sejak awal.
+
+Kalau jawaban pertama terbuka lebar, jalur ke atas biasanya lebih cepat dan
+lebih senyap. Kalau mount host terbuka, jalur ke bawah nyaris gratis. Kalau
+keduanya tertutup, foothold ini mungkin buntu — pindah ke Pod lain yang
+konfigurasinya lebih ceroboh, bukan memaksa yang ini.
+
+## Catatan dari sisi defender
+
+Semua yang diperiksa di atas juga bisa dibaca terbalik. Pod Security
+Standards profil `restricted` melarang `privileged`, `hostPID`, dan volume
+`hostPath`. Audit log pembuatan Pod mencatat field-field itu, jadi Pod
+berbahaya seharusnya terlihat sebelum berjalan — bukan sesudah. Untuk
+workload yang tidak perlu bicara ke API server, token ServiceAccount bahkan
+bisa dimatikan (`automountServiceAccountToken: false`) supaya jalur ke atas
+ikut tertutup. Recon yang berhasil hampir selalu berarti satu dari kontrol
+dasar itu memang tidak dipasang.
 
 > [!NOTE]
 > Sumber utama: pelajari taktik *Discovery* dan *Privilege Escalation* di

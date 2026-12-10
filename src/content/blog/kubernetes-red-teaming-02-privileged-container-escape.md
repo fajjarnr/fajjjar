@@ -30,6 +30,12 @@ Shell dari perintah itu berjalan di namespace host, di luar isolasi
 container sepenuhnya. File host bisa dibaca, proses host terlihat, dan
 perintah berjalan di node itu sendiri.
 
+Dua prasyarat yang sering terlewat: binary `nsenter` harus ada di image
+penyerang — image aplikasi minimal biasanya tidak membawanya, jadi tempur
+dari image perkakas seperti `netshoot` jauh lebih mudah. Dan `setns()` ke
+namespace host tetap butuh `CAP_SYS_ADMIN`; `hostPID` saja tanpa capability
+itu hanya membuat proses host terlihat, bukan bisa dimasuki.
+
 ## Skenario B: mount block device lewat privileged
 
 Tanpa `hostPID` pun, `privileged: true` sudah cukup berbahaya. Container
@@ -46,12 +52,51 @@ cat /mnt/host/etc/kubernetes/kubelet.conf
 Isi `kubelet.conf` langsung terbaca dari sana. File itulah identitas node
 untuk bicara ke API server.
 
+Nama device di contoh itu hanya contoh. Node NVMe memakai nama seperti
+`nvme0n1p1`, node cloud bisa `vda` atau `sda` — makanya `lsblk` selalu di
+langkah pertama. Yang menentukan bukan nama devicenya, melainkan dua hal:
+container privileged sehingga `/dev` host terlihat, dan admission cluster
+mengizinkan Pod seperti itu dibuat sejak awal.
+
+## Kenapa escape bisa gagal
+
+Kegagalan di jalur ini jarang misterius. Penyebab yang paling sering,
+urutannya kira-kira begini:
+
+- **Capability tidak ada.** `nsenter` dan `mount()` sama-sama butuh
+  `CAP_SYS_ADMIN`. Pod dengan capability di-drop akan ditolak kernel dengan
+  `operation not permitted` — persis untuk itulah capability itu ada.
+- **Binary tidak tersedia.** Image aplikasi minimal sering tidak punya
+  `nsenter` atau `lsblk`. Solusinya bukan exploit baru, melainkan image
+  perkakas.
+- **Nama device salah.** Mount ke device yang bukan root filesystem node
+  hanya membuka partisi yang salah. `lsblk` dan `blkid` menjawab ini lebih
+  cepat daripada menebak.
+- **Admission menolak sejak awal.** Pod Security Standards level
+  `restricted` melarang `privileged` dan `hostPID`. Di cluster seperti itu
+  Pod-nya tidak pernah terbit — bukan gagal di runtime, gagal di gerbang.
+
 ## Setelah dapat worker node
 
 Menguasai satu worker node membuka dua hal sekaligus: `kubelet.conf` untuk
 identitas node di API server, dan isi `/var/lib/kubelet/pods/` — Secrets dari
 semua Pod lain yang berjalan di node yang sama. Satu Pod yang ceroboh, satu
 node ikut jatuh.
+
+## Sisi defender: menutup kedua skenario ini
+
+Pencegahannya lebih murah daripada deteksinya. Profil Pod Security
+`restricted` menolak `privileged`, `hostPID`, dan volume `hostPath` sebelum
+Pod berjalan; profil `baseline` sudah melarang yang privileged. Audit log
+pembuatan Pod mencatat field-field tersebut, jadi alert sederhana atas
+`privileged: true`, `hostPID: true`, atau mount socket runtime akan
+menangkap sebagian besar kasus sebelum dieksploitasi.
+
+Untuk workload yang memang tidak butuh, prinsipnya lama dan sederhana:
+capability seperlunya saja (`drop: ["ALL"]` lalu tambah yang dipakai),
+jangan pernah mount `docker.sock` atau `containerd.sock` ke Pod aplikasi,
+dan perlakukan satu node sebagai satu blast radius — sebanyak itu pula
+seharusnya satu-satunya hal yang bisa disentuh satu Pod yang bocor.
 
 > [!NOTE]
 > Sumber utama: pelajari detail
