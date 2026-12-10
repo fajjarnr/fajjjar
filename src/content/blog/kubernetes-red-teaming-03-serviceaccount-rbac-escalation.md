@@ -25,6 +25,25 @@ setiap foothold karena itu bukan soal `privileged` atau tidak, melainkan
 *token ini bisa apa?* — persis pelanggaran
 [OWASP K02 (Overly Permissive Authorization)](https://kubernetes-top10.owasp.org/).
 
+## Dua jenis token yang perlu dibedakan
+
+Token yang ter-mount ke Pod modern adalah *projected token*: berumur pendek
+(umumnya sekitar satu jam) dan dirotasi kubelet sebelum habis. Identitas
+pemiliknya tertulis di dalam JWT itu sendiri — claim
+`kubernetes.io.serviceaccount` memuat namespace dan nama ServiceAccount,
+sehingga nama SA bisa dibaca dari file token tanpa menembak API sama sekali.
+
+Jenis kedua adalah token legacy: Secret bertipe
+`kubernetes.io/service-account-token` yang dulu dibuat otomatis untuk
+setiap ServiceAccount. Sejak Kubernetes 1.24 secret itu tidak lagi dibuat
+otomatis; yang tersisa hanya yang dibuat manual. Token legacy tidak punya
+masa berlaku bawaan — dan justru karena itu berbahaya. Satu kali bocor,
+berlaku terus sampai secret-nya dihapus.
+
+Perbedaan ini menentukan nilai jalur `get/list secrets`: di cluster modern,
+isi Secrets bukan token Pod yang sedang berjalan, melainkan paling banter
+token legacy dan kredensial aplikasi lain.
+
 ## Enumerasi: pakai kubectl, atau langsung tembak API
 
 Kalau binary `kubectl` tersedia di Pod (misalnya image `netshoot`):
@@ -53,6 +72,23 @@ curl -sk -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 Output `resourceRules` adalah daftar mentah `{verbs, resources, apiGroups}`
 milik token itu. Bacanya sebagai graf izin, bukan daftar teks lepas.
 
+Membaca satu barisnya begini. Potongan output seperti ini:
+
+```json
+{
+  "verbs": ["create", "get", "list"],
+  "resources": ["pods"],
+  "apiGroups": [""]
+}
+```
+
+Terjemahannya satu kalimat: *token ini boleh create, get, dan list Pod di
+core API group* — dalam scope yang diminta ke `SelfSubjectRulesReview` tadi.
+Baris lain bisa mempersempit izin itu lewat `resourceNames` (hanya objek
+tertentu), atau membuka URL non-resource lewat `nonResourceURLs`. Cara
+bacanya semuanya sama: verb × resource × scope, lalu cari kombinasi yang
+membuka jalur A, B, atau C di bawah.
+
 ## Tiga jalur ke cluster-admin
 
 | Sinyal di `can-i --list` | Jalur | Aksi |
@@ -61,10 +97,20 @@ milik token itu. Bacanya sebagai graf izin, bukan daftar teks lepas.
 | `create/update` pada `rolebindings`/`clusterrolebindings`, disertai verb `bind` untuk Role tujuan (dan `escalate` bila mengedit Role itu sendiri) | **B. Tulis binding sendiri.** API server sengaja menolak eskalasi tanpa `bind`/`escalate`; kalau izin itu ada, ikat SA sendiri ke `cluster-admin`. | `kubectl create clusterrolebinding pwn --clusterrole=cluster-admin --serviceaccount=$NS:$SA_NAME` |
 | `create pods` di namespace yang memiliki SA lebih privileged | **C. Lahirkan Pod sebagai korban.** Pod baru dengan `serviceAccountName` korban otomatis menerima token korban. Pod itu juga bisa `privileged`/`hostPath` ala Bagian 2, kalau Pod Security Admission mengizinkan. | `kubectl run pwn --serviceAccount=<korban> --image=busybox -- sleep 3600`, lalu baca tokennya |
 
-Satu presisi untuk jalur `get/list secrets`: token ServiceAccount modern
-bersifat *projected* dan **tidak** disimpan sebagai objek Secret. Jalur itu
-hanya membuahkan Secret legacy/long-lived token dan kredensial aplikasi
-lain — bukan jalan pintas ke token Pod yang sedang berjalan.
+## Tiga jebakan: izin yang terlihat cukup, ternyata tidak
+
+- **Bisa create Pod, tapi SA korban ada di namespace lain.**
+  `serviceAccountName` selalu menyelesaikan nama di namespace milik Pod.
+  `create pods` di satu namespace tidak bisa meminjam SA dari namespace
+  tetangga — jalur C butuh korban yang serumah.
+- **Bisa menulis binding, tapi tanpa verb `bind`.** Membuat
+  ClusterRoleBinding ke `cluster-admin` adalah eskalasi itu sendiri; API
+  server menolaknya kalau pemohon tidak punya `bind` pada Role tujuan.
+  Periksa keduanya sebelum merayakan.
+- **Bisa create Pod, tapi Pod privileged-nya ditolak.** Di namespace dengan
+  Pod Security `restricted`, jalur C tetap jalan — yang ditolak hanya flag
+  privileged-nya. Token korban tidak butuh flag itu untuk ter-mount.
+
 
 ## Lab rbac-lab (±10 menit)
 
@@ -137,6 +183,34 @@ Gagal dengan `403`? Periksa scope (Role namespace vs ClusterRole), nama SA,
 dan apakah token yang dipakai benar token `weak`. Di cluster dengan Pod
 Security Standards `restricted`, Pod privileged pada jalur C ditolak
 admission — token korban tetap bisa dipakai tanpa flag privileged.
+
+## Setelah cluster-admin: dampaknya
+
+`cluster-admin` bukan sekadar label tertinggi — ia membuka beberapa hal
+sekaligus:
+
+- membaca Secrets di semua namespace, termasuk kredensial aplikasi apa pun
+  yang disimpan di situ;
+- membuat Pod privileged di namespace mana pun, lengkap dengan token
+  ServiceAccount apa pun yang dipilih;
+- mengubah RBAC itu sendiri, sehingga eskalasi yang tadinya temporer
+  menjadi permanen dan bisa dibagikan.
+
+Itulah kenapa satu ServiceAccount workload yang terikat `cluster-admin`
+bukan sekadar salah konfigurasi kecil. Dalam laporan, inilah titik di mana
+dampak berhenti menjadi "satu Pod" dan menjadi "seluruh cluster".
+
+## Sisi defender
+
+Pencegahannya tiga lapis. Pertama, least privilege sungguhan: workload
+hanya mendapat Role di namespace-nya sendiri, dan Pod yang tidak perlu
+bicara ke API server memakai `automountServiceAccountToken: false` —
+tanpa token, jalur ke atas tidak ada. Kedua, review berkala: jalankan
+enumerasi artikel ini untuk setiap ServiceAccount workload secara rutin,
+dan alert pada binding ke `cluster-admin` yang muncul di luar pipeline.
+Ketiga, audit log API server untuk pembuatan `rolebindings` dan
+`clusterrolebindings` oleh identitas non-admin — jalur B meninggalkan
+jejak persis di sana.
 
 ## Uji pemahaman
 
