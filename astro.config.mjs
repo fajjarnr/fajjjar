@@ -5,6 +5,7 @@ import rehypePrismPlus from 'rehype-prism-plus';
 import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
 import remarkGithubBlockquoteAlert from 'remark-github-blockquote-alert';
+import rehypeTableWrapper from './src/utils/rehypeTableWrapper.mjs';
 
 export default defineConfig({
   site: 'https://fajjjar.my.id',
@@ -17,7 +18,7 @@ export default defineConfig({
     remarkPlugins: [remarkMath, remarkGithubBlockquoteAlert],
     // ignoreMissing: a fence in an unregistered language (```astro) would
     // otherwise throw and take the whole post body down with it.
-    rehypePlugins: [rehypeKatex, [rehypePrismPlus, { showLineNumbers: true, ignoreMissing: true }]],
+    rehypePlugins: [rehypeKatex, [rehypePrismPlus, { showLineNumbers: true, ignoreMissing: true }], rehypeTableWrapper],
   },
   integrations: [
     mdx(),

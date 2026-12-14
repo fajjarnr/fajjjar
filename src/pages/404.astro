@@ -42,23 +42,23 @@ const posts = await getCollection('blog', ({ data }) => !data.draft);
       That page does not exist, or it moved somewhere else.
     </p>
 
-    <div class="mt-10 flex flex-wrap justify-center gap-4">
+    <div class="mt-10 grid w-full grid-cols-1 gap-4 sm:flex sm:flex-wrap sm:justify-center">
       <a
         href="/"
-        class="border-2 border-ink bg-yellow px-6 py-3 font-black uppercase shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper"
+        class="border-2 border-ink bg-yellow px-6 py-3 text-center font-black uppercase shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper"
       >
         Back home
       </a>
       <a
         href="/blog"
-        class="border-2 border-ink bg-cyan px-6 py-3 font-black uppercase shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper"
+        class="border-2 border-ink bg-cyan px-6 py-3 text-center font-black uppercase shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper"
       >
         Browse the blog
       </a>
       <button
         id="fault-search"
         type="button"
-        class="border-2 border-ink bg-white px-6 py-3 font-black uppercase text-ink shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink dark:text-paper"
+        class="border-2 border-ink bg-white px-6 py-3 text-center font-black uppercase text-ink shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink dark:text-paper"
       >
         Search instead
       </button>

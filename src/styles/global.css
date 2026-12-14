@@ -96,6 +96,7 @@ body {
   padding: 0.125rem 0.25rem;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .dark .prose code {
@@ -108,6 +109,14 @@ body {
   border: 0;
   background: transparent;
   padding: 0;
+  overflow-wrap: normal;
+}
+
+/* Table cells are the exception: their intrinsic width is what makes the
+   table above scroll on a narrow viewport. Breaking a command mid-token
+   would hide the data instead of giving it a scroll affordance. */
+.prose table code {
+  overflow-wrap: normal;
 }
 
 .prose img {
@@ -320,12 +329,64 @@ select {
   }
 }
 
+/* The backdrop is opaque from the first frame and fades out with the panel;
+   the panel is the only opacity source for the dialog itself, on the system's
+   one arrival curve. Both overlays settle down from the rule above them and
+   lift back into it. `display` is a discrete transition so the exit lands
+   before the panel leaves the layout; @starting-style sets the entry start. */
 #search-backdrop {
-  animation: panel-fade var(--dur-state) ease both;
+  transition: opacity var(--dur-state) var(--ease-arrive);
+}
+
+#search-modal.hidden #search-backdrop {
+  opacity: 0;
+}
+
+#search-modal {
+  transition: display var(--dur-settle);
+  transition-behavior: allow-discrete;
+}
+
+#search-modal.hidden {
+  transition-duration: var(--dur-state);
 }
 
 #search-modal .relative {
-  animation: panel-drop var(--dur-settle) var(--ease-arrive) both;
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--dur-settle) var(--ease-arrive),
+    translate var(--dur-settle) var(--ease-arrive);
+}
+
+#search-modal.hidden .relative {
+  opacity: 0;
+  translate: 0 -12px;
+  transition-duration: var(--dur-state);
+}
+
+#mobile-nav-panel {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--dur-settle) var(--ease-arrive),
+    translate var(--dur-settle) var(--ease-arrive),
+    display var(--dur-settle);
+  transition-behavior: allow-discrete;
+}
+
+#mobile-nav-panel.hidden {
+  opacity: 0;
+  translate: 0 -12px;
+  transition-duration: var(--dur-state);
+}
+
+@starting-style {
+  #search-modal .relative,
+  #mobile-nav-panel {
+    opacity: 0;
+    translate: 0 -12px;
+  }
 }
 
 /* The scroll-top button's enter animation runs on a child, so the button's own
@@ -383,9 +444,33 @@ select {
     animation-delay: 0ms !important;
   }
 
-  #search-modal .relative,
   #scroll-top svg {
     animation: panel-fade 200ms ease both;
+  }
+
+  /* Overlays keep the state change and lose the travel. */
+  #search-modal,
+  #search-modal.hidden,
+  #mobile-nav-panel {
+    transition-duration: var(--dur-feedback);
+  }
+
+  #search-backdrop,
+  #search-modal .relative {
+    transition-duration: var(--dur-feedback);
+  }
+
+  #search-modal.hidden .relative,
+  #mobile-nav-panel.hidden {
+    translate: none;
+    transition-duration: var(--dur-feedback);
+  }
+
+  @starting-style {
+    #search-modal .relative,
+    #mobile-nav-panel {
+      translate: none;
+    }
   }
 
   a,
@@ -396,7 +481,8 @@ select {
     transition:
       background-color var(--dur-state) ease,
       color var(--dur-state) ease,
-      border-color var(--dur-state) ease;
+      border-color var(--dur-state) ease,
+      box-shadow var(--dur-feedback) ease;
   }
 }
 
@@ -493,6 +579,14 @@ select {
 .prose table {
   width: 100%;
   border-collapse: collapse;
+}
+
+/* A wide code-bearing table scrolls in its own labelled region (see
+   rehypeTableWrapper.mjs) instead of setting the document width. */
+.table-wrapper {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .prose th,
