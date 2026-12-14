@@ -18,6 +18,17 @@ di Windows, Linux, atau macOS. Dua konfigurasi workload yang salah,
 node. Di MITRE ATT&CK teknik ini tercatat sebagai
 [T1611: Escape to Host](https://attack.mitre.org/techniques/T1611/).
 
+```mermaid
+flowchart TB
+  pod["Pod foothold<br/>privileged: true"]
+  pod -->|"hostPID: true<br/>+ CAP_SYS_ADMIN"| ns["nsenter --target 1"]
+  pod -->|"tanpa hostPID<br/>/dev host + CAP_SYS_ADMIN"| blk["mount /dev/sda1 /mnt/host"]
+  ns --> node["Namespace Worker Node"]
+  blk --> node
+  node --> kc["kubelet.conf<br/>identitas node"]
+  node --> vk["/var/lib/kubelet/pods/<br/>token Pod lain"]
+```
+
 ## Skenario A: nsenter lewat hostPID
 
 Kalau Pod memakai `hostPID: true` dan punya `CAP_SYS_ADMIN`, PID 1 di dalam

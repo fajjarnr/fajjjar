@@ -15,7 +15,7 @@
     if (!article) return;
 
     /* Copy button: one per pre, revealed on hover or keyboard focus. */
-    var blocks = article.querySelectorAll('pre');
+    var blocks = article.querySelectorAll('pre:not(.mermaid)');
     for (var i = 0; i < blocks.length; i++) {
       (function (pre) {
         if (pre.querySelector('.code-copy')) return;

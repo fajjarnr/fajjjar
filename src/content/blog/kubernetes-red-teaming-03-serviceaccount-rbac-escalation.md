@@ -93,6 +93,17 @@ membuka jalur A, B, atau C di bawah.
 
 ## Tiga jalur ke cluster-admin
 
+```mermaid
+flowchart TB
+  tok["Token ServiceAccount<br/>kubectl auth can-i --list"]
+  tok -->|"verbs * dan resources *"| a["Jalur A<br/>sudah setara admin"]
+  tok -->|"create binding + bind"| b["Jalur B<br/>bind SA ke cluster-admin"]
+  tok -->|"create pods"| c["Jalur C<br/>Pod baru pakai SA korban"]
+  a --> adm["cluster-admin<br/>atau ekuivalen scope-nya"]
+  b --> adm
+  c --> adm
+```
+
 | Sinyal di `can-i --list` | Jalur | Aksi |
 | --- | --- | --- |
 | `verbs: ["*"]` dan `resources: ["*"]` pada ClusterRole | **A. Sudah setara admin.** Tidak ada eskalasi, token itu memang `cluster-admin` (atau ekuivalennya dalam scope itu). | `kubectl auth can-i '*' '*'` → `yes` pada scope cluster |

@@ -18,6 +18,23 @@ ServiceAccount milik Pod lain yang masih berjalan di worker yang sama. Tidak ada
 Semua perintah di bawah memakai cluster `redteam-lab` dan context
 `kind-redteam-lab` dari Bagian 0, jadi identik di Windows, Linux, dan macOS.
 
+```mermaid
+sequenceDiagram
+  participant K as kubelet
+  participant S as sneak (lab)
+  participant O as operator (host)
+  participant A as API server
+  participant T as target (team-b)
+  K->>K: tulis token ke disk node
+  S->>S: baca token team-b
+  Note over S,O: token keluar (hostPath)
+  O->>A: kubectl --token exec target
+  A->>A: autentikasi SA team-b:bridge
+  A->>T: create pods/exec
+  T-->>O: shell di dalam target
+  Note over K,T: Hapus Pod target = token berhenti berlaku
+```
+
 ## Token sudah ditulis ke disk sebelum container berjalan
 
 Kubelet menyimpan volume setiap Pod di direktori di bawah

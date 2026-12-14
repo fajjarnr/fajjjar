@@ -3,6 +3,7 @@ import { getCollection, getEntry, render, type CollectionEntry } from 'astro:con
 import LayoutWrapper from '../../components/LayoutWrapper.astro';
 import PostFooter from '../../components/PostFooter.astro';
 import ProseEnhancements from '../../components/ProseEnhancements.astro';
+import MermaidDiagrams from '../../components/MermaidDiagrams.astro';
 import { formatDate, formatDateLong, readingTime, slugTag } from '../../utils/blog';
 import { relatedPosts, seriesFor } from '../../utils/series';
 import { siteMetadata } from '../../data/siteMetadata';
@@ -289,6 +290,7 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
 
 
 <!-- Copy buttons and heading anchors for the prose above. -->
+<MermaidDiagrams />
 <ProseEnhancements />
 
 <!-- Reading progress: a hairline at the very top of the viewport, filled in

@@ -1165,3 +1165,50 @@ select {
     animation: none;
   }
 }
+
+
+/* ---------------------------------------------------------------------------
+   Mermaid diagrams
+   A diagram is a paper schematic inside the brutalist frame: the panel stays
+   light in both themes so the drawing's ink never flips to unreadable. The
+   frame and shadow follow the theme; the content does not.
+   --------------------------------------------------------------------------- */
+.post-prose.prose pre.mermaid {
+  border: 2px solid #111111;
+  background: #FFFDF5;
+  box-shadow: 5px 5px 0 var(--shadow-color);
+  padding: 1rem;
+  margin: 2rem 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.dark .post-prose.prose pre.mermaid {
+  border-color: #FFFDF5;
+  background: #FFFDF5;
+}
+
+.post-prose pre.mermaid::before {
+  content: 'DIAGRAM';
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #111111;
+  border-bottom: 2px solid #111111;
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+  text-align: left;
+}
+
+.post-prose pre.mermaid svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 640px) {
+  .post-prose pre.mermaid svg { min-width: 540px; }
+}

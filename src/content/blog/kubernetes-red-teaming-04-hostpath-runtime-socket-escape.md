@@ -20,6 +20,17 @@ Semua perintah di bawah memakai cluster `redteam-lab` dan context
 `kind-redteam-lab` dari Bagian 0, sehingga identik di Windows, Linux, dan
 macOS.
 
+```mermaid
+flowchart TB
+  apply["Manifest Pod<br/>tanpa privileged"] --> psa{"PSA baseline / restricted?"}
+  psa -->|"hostPath atau socket"| deny["Ditolak admission"]
+  psa -->|"namespace longgar"| pod["Container start<br/>CapEff tetap kecil"]
+  pod -->|"volume hostPath: / readOnly"| read["Baca kubelet.conf<br/>dan /var/lib/kubelet/pods/"]
+  pod -->|"socket runtime ter-mount"| sock["docker.sock via curl<br/>container privileged + Binds /"]
+  read --> node["Worker Node (T1611)"]
+  sock --> node
+```
+
 ## Mount diputuskan sebelum container berjalan
 
 Escape di Bagian 2 bergantung pada `CAP_SYS_ADMIN`, baik untuk `setns()`

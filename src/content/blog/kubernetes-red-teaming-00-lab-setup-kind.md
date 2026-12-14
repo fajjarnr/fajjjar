@@ -21,6 +21,19 @@ Bagian ini bukan daftar instalasi generik. Hasil akhirnya konkret: dua node
 `Ready`, satu Pod foothold yang memang dikonfigurasi ceroboh, serta prosedur
 reset yang bisa dipakai sebelum dan sesudah setiap percobaan di Bagian 1–3.
 
+```mermaid
+flowchart TB
+  host["Komputer Anda<br/>kind CLI + kubectl"]
+  subgraph rt["Runtime container: Docker Desktop atau Podman machine"]
+    cp["Node kind<br/>redteam-lab-control-plane"]
+    wk["Node kind<br/>redteam-lab-worker"]
+    pod["Pod foothold<br/>privileged + hostPID<br/>namespace lab"]
+    wk --> pod
+  end
+  host -->|"kind create cluster"| rt
+  host -.->|"kubectl --context kind-redteam-lab"| cp
+```
+
 ## Node kind adalah container
 
 Perbedaan mental model ini penting sebelum mulai menyerang cluster lab. Di

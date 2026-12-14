@@ -1,0 +1,89 @@
+---
+/**
+ * Client-side Mermaid for ```mermaid fences. The library lives in public/ so
+ * diagrams render offline and add no build dependency; only pages that use a
+ * mermaid fence pay the download.
+ *
+ * The fences arrive Prism-highlighted by rehype-prism-plus. This script reads
+ * the text back out, drops the copy-button wrapper ProseEnhancements added,
+ * and hands the blocks to Mermaid.
+ */
+---
+
+<script is:inline>
+  (function () {
+    var codes = document.querySelectorAll(
+      'article.post-prose pre.language-mermaid code, article.post-prose pre code.language-mermaid'
+    );
+    if (!codes.length) return;
+
+    function render() {
+      for (var i = 0; i < codes.length; i++) {
+        var code = codes[i];
+        var pre = code.closest('pre');
+        if (!pre) continue;
+
+        var wrap = pre.closest('.code-block');
+        if (wrap) {
+          wrap.parentNode.insertBefore(pre, wrap);
+          wrap.remove();
+        }
+
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+      }
+
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        // Sequence actors carry the horizontal cost; the default 50px gaps
+        // make a five-actor diagram wider than the post column.
+        sequence: { actorMargin: 24, width: 120, mirrorActors: false },
+        themeVariables: {
+          fontFamily: "'Inter', system-ui, sans-serif",
+          fontSize: '14px',
+          primaryColor: '#F3F0E6',
+          primaryTextColor: '#111111',
+          primaryBorderColor: '#111111',
+          secondaryColor: '#FFFDF5',
+          tertiaryColor: '#FFFDF5',
+          lineColor: '#111111',
+          textColor: '#111111',
+          mainBkg: '#F3F0E6',
+          nodeBorder: '#111111',
+          clusterBkg: '#FFFDF5',
+          clusterBorder: '#111111',
+          edgeLabelBackground: '#FFFDF5',
+          actorBkg: '#F3F0E6',
+          actorBorder: '#111111',
+          actorTextColor: '#111111',
+          actorLineColor: '#111111',
+          signalColor: '#111111',
+          signalTextColor: '#111111',
+          noteBkgColor: '#FFE500',
+          noteBorderColor: '#111111',
+          noteTextColor: '#111111',
+        },
+      });
+
+      mermaid.run({
+        nodes: document.querySelectorAll('article.post-prose pre.mermaid'),
+      }).then(function () {
+        var svgs = document.querySelectorAll('article.post-prose pre.mermaid svg');
+        for (var j = 0; j < svgs.length; j++) {
+          var svg = svgs[j];
+          var vb = svg.viewBox.baseVal;
+          var shown = svg.getBoundingClientRect().width;
+          if (vb && vb.width && shown && shown / vb.width < 0.65) {
+            svg.style.minWidth = Math.round(vb.width) + 'px';
+          }
+        }
+      });
+    }
+
+    var script = document.createElement('script');
+    script.src = '/vendor/mermaid/mermaid.min.js';
+    script.onload = render;
+    document.head.appendChild(script);
+  })();
+</script>

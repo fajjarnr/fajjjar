@@ -20,6 +20,24 @@ container menuju worker node. Fase discovery di sini murah dan cepat, semua
 perintahnya jalan di shell Pod standar, termasuk busybox bawaan image minimal,
 tanpa menginstal apa pun.
 
+```mermaid
+flowchart TB
+  f["Foothold<br/>Bagian 0–1"]
+  f --> api["Ke ATAS<br/>token SA"]
+  f --> host["Ke BAWAH<br/>kernel dan runtime"]
+  api --> a["Bagian 3, jalur A<br/>sudah admin"]
+  api --> b["Bagian 3, jalur B<br/>bind + escalate"]
+  api --> c["Bagian 3, jalur C<br/>Pod SA korban"]
+  a --> adm["cluster-admin"]
+  b --> adm
+  c --> adm
+  host --> p2["Bagian 2<br/>privileged"]
+  host --> p4["Bagian 4<br/>hostPath / socket"]
+  p2 --> node["Node worker<br/>kubelet.conf + token"]
+  p4 --> node
+  node --> lat["Bagian 5<br/>lateral T1550.001"]
+```
+
 ## Container itu proses Linux biasa
 
 Dari sudut pandang penyerang, shell di dalam Pod tidak lebih dari proses
@@ -118,6 +136,19 @@ pertanyaan ini cukup untuk memilih arah:
 3. Ada mount host atau socket runtime yang terekspos?
 4. Seberapa ketat admission di cluster ini? Pod Security Standards level
    `restricted` menolak konfigurasi berbahaya sejak awal.
+
+```mermaid
+flowchart TB
+  sh["Shell di dalam container<br/>Pod foothold"]
+  sh --> token["Triage token ServiceAccount<br/>can-i --list / SelfSubjectRulesReview"]
+  sh --> kern["Audit batas kernel<br/>CapEff, mount, socket runtime"]
+  token --> api{"Izin API luas?"}
+  kern --> iso{"Isolasi longgar?"}
+  api -->|"secrets, pods, bindings, verb *"| up["Ke ATAS<br/>API Server dan RBAC"]
+  api -->|"hanya get pods"| alt["Cari jalur lain"]
+  iso -->|"privileged, hostPID, hostPath, socket"| down["Ke BAWAH<br/>escape ke Worker Node (T1611)"]
+  iso -->|"CapEff kecil, mount standar"| alt
+```
 
 Kalau jawaban pertama terbuka lebar, jalur ke atas biasanya lebih cepat dan
 lebih senyap. Kalau mount host terbuka, jalur ke bawah nyaris gratis. Kalau
