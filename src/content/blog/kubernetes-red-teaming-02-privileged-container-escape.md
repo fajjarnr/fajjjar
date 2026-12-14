@@ -1,8 +1,8 @@
 ---
-title: 'Kubernetes Red Teaming, Bagian 2: Escape dari Container Privileged'
+title: 'Kubernetes Red Teaming, Bagian 2: Dua Flag yang Membuka Worker Node'
 date: '2026-12-10'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
-summary: 'Dua flag yang mengubah arti di dalam container: hostPID membuka namespace host lewat nsenter, privileged membuka device host lewat mount. Cara kerjanya, dan apa yang didapat setelahnya.'
+summary: 'Dua flag di Pod foothold Bagian 0: hostPID membuka namespace host lewat nsenter, privileged membuka device host lewat mount. Cara kerjanya, kenapa bisa gagal, dan apa yang didapat setelahnya.'
 authors: ['default']
 layout: PostLayout
 draft: false
@@ -11,15 +11,17 @@ seriesPart: 2
 ---
 
 Bagian pertama berhenti di peta: token menuju API server, batas kernel
-menuju host. Bagian ini berjalan ke bawah. Dua konfigurasi workload yang
-salah — `hostPID: true` dan `privileged: true` — sama-sama membuka jalan ke
-worker node. Di MITRE ATT&CK teknik ini tercatat sebagai
+menuju host. Bagian ini berjalan ke bawah dari Pod `foothold` di cluster
+`redteam-lab`, memakai context `kind-redteam-lab` yang disiapkan di Bagian 0
+di Windows, Linux, atau macOS. Dua konfigurasi workload yang salah,
+`hostPID: true` dan `privileged: true`, sama-sama membuka jalan ke worker
+node. Di MITRE ATT&CK teknik ini tercatat sebagai
 [T1611: Escape to Host](https://attack.mitre.org/techniques/T1611/).
 
 ## Skenario A: nsenter lewat hostPID
 
 Kalau Pod memakai `hostPID: true` dan punya `CAP_SYS_ADMIN`, PID 1 di dalam
-container bukan proses container — itu proses init milik worker node.
+container bukan proses container, itu proses init milik worker node.
 `nsenter` memanggil `setns()` untuk bergabung ke namespace host:
 
 ```bash
@@ -31,7 +33,7 @@ container sepenuhnya. File host bisa dibaca, proses host terlihat, dan
 perintah berjalan di node itu sendiri.
 
 Dua prasyarat yang sering terlewat: binary `nsenter` harus ada di image
-penyerang — image aplikasi minimal biasanya tidak membawanya, jadi tempur
+penyerang. Image aplikasi minimal biasanya tidak membawanya, jadi tempur
 dari image perkakas seperti `netshoot` jauh lebih mudah. Dan `setns()` ke
 namespace host tetap butuh `CAP_SYS_ADMIN`; `hostPID` saja tanpa capability
 itu hanya membuat proses host terlihat, bukan bisa dimasuki.
@@ -53,7 +55,7 @@ Isi `kubelet.conf` langsung terbaca dari sana. File itulah identitas node
 untuk bicara ke API server.
 
 Nama device di contoh itu hanya contoh. Node NVMe memakai nama seperti
-`nvme0n1p1`, node cloud bisa `vda` atau `sda` — makanya `lsblk` selalu di
+`nvme0n1p1`, node cloud bisa `vda` atau `sda`, makanya `lsblk` selalu di
 langkah pertama. Yang menentukan bukan nama devicenya, melainkan dua hal:
 container privileged sehingga `/dev` host terlihat, dan admission cluster
 mengizinkan Pod seperti itu dibuat sejak awal.
@@ -65,7 +67,7 @@ urutannya kira-kira begini:
 
 - **Capability tidak ada.** `nsenter` dan `mount()` sama-sama butuh
   `CAP_SYS_ADMIN`. Pod dengan capability di-drop akan ditolak kernel dengan
-  `operation not permitted` — persis untuk itulah capability itu ada.
+  `operation not permitted`, persis untuk itulah capability itu ada.
 - **Binary tidak tersedia.** Image aplikasi minimal sering tidak punya
   `nsenter` atau `lsblk`. Solusinya bukan exploit baru, melainkan image
   perkakas.
@@ -74,12 +76,12 @@ urutannya kira-kira begini:
   cepat daripada menebak.
 - **Admission menolak sejak awal.** Pod Security Standards level
   `restricted` melarang `privileged` dan `hostPID`. Di cluster seperti itu
-  Pod-nya tidak pernah terbit — bukan gagal di runtime, gagal di gerbang.
+  Pod-nya tidak pernah terbit. Bukan gagal di runtime, gagal di gerbang.
 
 ## Setelah dapat worker node
 
 Menguasai satu worker node membuka dua hal sekaligus: `kubelet.conf` untuk
-identitas node di API server, dan isi `/var/lib/kubelet/pods/` — Secrets dari
+identitas node di API server, dan isi `/var/lib/kubelet/pods/`: Secrets dari
 semua Pod lain yang berjalan di node yang sama. Satu Pod yang ceroboh, satu
 node ikut jatuh.
 
@@ -95,19 +97,19 @@ menangkap sebagian besar kasus sebelum dieksploitasi.
 Untuk workload yang memang tidak butuh, prinsipnya lama dan sederhana:
 capability seperlunya saja (`drop: ["ALL"]` lalu tambah yang dipakai),
 jangan pernah mount `docker.sock` atau `containerd.sock` ke Pod aplikasi,
-dan perlakukan satu node sebagai satu blast radius — sebanyak itu pula
+dan perlakukan satu node sebagai satu blast radius, sebanyak itu pula
 seharusnya satu-satunya hal yang bisa disentuh satu Pod yang bocor.
 
 ## Deteksi runtime: menangkap yang lolos
 
 Admission dan audit log menangkap niat; deteksi runtime menangkap perilaku.
-Pod berbahaya yang terlanjur jalan — dibuat sebelum kebijakan dipasang,
-atau oleh admin yang salah klik — tetap harus ketahuan dari perilakunya.
+Pod berbahaya yang terlanjur jalan, dibuat sebelum kebijakan dipasang
+atau oleh admin yang salah klik, tetap harus ketahuan dari perilakunya.
 
 Alat seperti Falco dan Tetragon memantau syscall dari node memakai eBPF.
 Untuk dua skenario di artikel ini, sinyal perilakunya khas dan berisik:
 
-- proses container memanggil `setns()` atau `unshare()` — upaya bergabung
+- proses container memanggil `setns()` atau `unshare()`, upaya bergabung
   ke namespace lain;
 - proses container memanggil `mount()` dengan source block device host,
   misalnya `/dev/sda1`;
@@ -124,9 +126,38 @@ workload aplikasi.
 Respons setelah alert juga perlu disiapkan: cordon node, bunuh Pod-nya,
 putar token ServiceAccount yang sempat tersentuh di node itu, lalu periksa
 audit log API server untuk pemakaian identitas node dari `kubelet.conf` di
-luar jam normal. Escape ke host adalah event sekali jalan — siapa yang
+luar jam normal. Escape ke host adalah event sekali jalan, siapa yang
 bergerak setelahnya jauh lebih penting daripada siapa yang pertama membuka
 pintu.
+
+
+## Uji pemahaman
+
+<details>
+<summary>Pod punya <code>hostPID: true</code> tapi capability di-drop. Hasilnya: proses host bisa dilihat, namespace host bisa dimasuki, atau device host langsung terbuka?</summary>
+
+**Jawaban: proses host bisa dilihat.** `setns()` ke namespace host tetap butuh
+`CAP_SYS_ADMIN`; `hostPID` saja hanya membuat proses node terlihat.
+
+</details>
+
+<details>
+<summary>Container privileged tanpa <code>hostPID</code>. Jalur ke node-nya: nsenter ke PID host, mount block device host, atau baca socket API server?</summary>
+
+**Jawaban: mount block device host.** Container privileged melihat `/dev`
+host dan memegang `CAP_SYS_ADMIN` untuk `mount()`. Mulai dengan `lsblk`
+supaya nama devicenya tidak ditebak.
+
+</details>
+
+<details>
+<summary>Pod privileged ditolak admission. Di mana kegagalannya: kernel menolak mount itu, image tidak punya binary, atau gerbang admission menolak Pod?</summary>
+
+**Jawaban: gerbang admission menolak Pod.** Pod Security Standards level
+`restricted` melarang `privileged` dan `hostPID` sebelum Pod berjalan, jadi
+tidak ada yang sempat gagal di runtime.
+
+</details>
 
 > [!NOTE]
 > Sumber utama: pelajari detail
