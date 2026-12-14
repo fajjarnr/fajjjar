@@ -16,7 +16,7 @@ const blog = defineCollection({
     // Posts sharing a `series` value form an ordered reading path. `seriesPart`
     // orders them; it falls back to date order when omitted.
     series: z.string().optional(),
-    seriesPart: z.number().int().positive().optional(),
+    seriesPart: z.number().int().nonnegative().optional(),
   }),
 });
 

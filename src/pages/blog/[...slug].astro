@@ -125,7 +125,7 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
         {series && (
           <div class="mt-8 flex flex-wrap items-center gap-3 border-2 border-ink bg-paper-muted px-4 py-3 shadow-brutal-sm dark:border-paper dark:bg-ink">
             <span class="border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-cyan dark:text-ink">
-              Part {series.position} of {series.total}
+              Part {entry.data.seriesPart ?? series.position} of {series.total}
             </span>
             <a
               href={`/series/${slugTag(series.name)}/`}
