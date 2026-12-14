@@ -193,4 +193,5 @@ Socket itu berbicara gRPC, jadi eksplorasinya butuh `ctr` atau `crictl`, bukan
 > [Docker Engine API](https://docs.docker.com/reference/api/engine/sdk/examples/).
 
 Dengan `kubelet.conf` di tangan, pertanyaan berikutnya bukan lagi soal escape,
-melainkan apa yang bisa dibaca lintas Pod dari identitas node itu.
+melainkan apa yang bisa dibaca lintas Pod dari identitas node itu. Jawabannya
+ada di Bagian 5: token projected milik Pod lain, dibaca dari direktori kubelet.
