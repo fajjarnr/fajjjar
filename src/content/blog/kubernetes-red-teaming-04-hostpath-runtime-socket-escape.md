@@ -4,7 +4,7 @@ date: '2026-12-14'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
 summary: 'Tidak punya CAP_SYS_ADMIN bukan berarti aman. Satu volume hostPath atau socket runtime yang ikut ter-mount cukup untuk membaca kredensial kubelet dan menguasai node, tanpa flag privileged.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 draft: false
 series: 'Kubernetes Red Teaming'
 seriesPart: 4

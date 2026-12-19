@@ -62,6 +62,7 @@ export function seriesFor(post: Post, posts: Post[]) {
   const index = group.posts.findIndex((p) => p.slug === post.slug);
   return {
     name: group.name,
+    posts: group.posts,
     total: group.posts.length,
     position: index + 1,
     previous: index > 0 ? group.posts[index - 1] : null,

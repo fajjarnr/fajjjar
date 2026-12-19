@@ -4,7 +4,7 @@ date: '2025-05-20'
 tags: ['markdown', 'guide']
 summary: 'Use the five GitHub alert types to call out notes, tips, warnings, and more.'
 authors: ['default']
-layout: PostSimple
+postLayout: PostSimple
 ---
 
 GitHub popularised a set of blockquote-based callouts, and

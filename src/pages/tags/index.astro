@@ -1,42 +1,212 @@
 ---
-import { getCollection } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
 import LayoutWrapper from '../../components/LayoutWrapper.astro';
 import PageTitle from '../../components/PageTitle.astro';
 import SectionContainer from '../../components/SectionContainer.astro';
-import { slugTag } from '../../utils/blog';
+import { formatDate, readingTime, slugTag } from '../../utils/blog';
 
-const posts = await getCollection('blog', ({ data }) => !data.draft);
+type Post = CollectionEntry<'blog'>;
 
-const counts = new Map<string, { label: string; count: number }>();
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+const accentCycle = ['bg-yellow', 'bg-pink', 'bg-cyan', 'bg-green', 'bg-red'];
+
+const tagMap = new Map<string, { label: string; posts: Post[] }>();
 for (const post of posts) {
   for (const tag of post.data.tags) {
     const slug = slugTag(tag);
-    const existing = counts.get(slug);
-    counts.set(slug, { label: tag, count: (existing?.count ?? 0) + 1 });
+    const entry = tagMap.get(slug) ?? { label: tag, posts: [] };
+    entry.posts.push(post);
+    tagMap.set(slug, entry);
   }
 }
 
-const tags = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+// Co-occurrence: every pair of tags sharing a post is one weighted edge.
+const edgeCounts = new Map<string, number>();
+for (const post of posts) {
+  const slugs = [...new Set(post.data.tags.map(slugTag))].sort();
+  for (let i = 0; i < slugs.length; i++) {
+    for (let j = i + 1; j < slugs.length; j++) {
+      const key = `${slugs[i]}|${slugs[j]}`;
+      edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
+    }
+  }
+}
 
-const accentCycle = ['bg-yellow', 'bg-pink', 'bg-cyan', 'bg-green', 'bg-red'];
+const edges: [string, string, number][] = [...edgeCounts.entries()].map(([key, weight]) => {
+  const [a, b] = key.split('|');
+  return [a, b, weight];
+});
+
+const relatedByTag = new Map<string, { slug: string; label: string; weight: number }[]>();
+for (const [a, b, weight] of edges) {
+  const labelA = tagMap.get(a)?.label ?? a;
+  const labelB = tagMap.get(b)?.label ?? b;
+  if (!relatedByTag.has(a)) relatedByTag.set(a, []);
+  if (!relatedByTag.has(b)) relatedByTag.set(b, []);
+  relatedByTag.get(a)!.push({ slug: b, label: labelB, weight });
+  relatedByTag.get(b)!.push({ slug: a, label: labelA, weight });
+}
+for (const list of relatedByTag.values()) {
+  list.sort((x, y) => y.weight - x.weight || x.label.localeCompare(y.label));
+}
+
+const tags = [...tagMap.entries()]
+  .sort((a, b) => a[0].localeCompare(b[0]))
+  .map(([slug, { label, posts: tagged }], i) => ({
+    slug,
+    label,
+    count: tagged.length,
+    posts: tagged,
+    accent: accentCycle[i % accentCycle.length],
+    related: relatedByTag.get(slug) ?? [],
+  }));
+
+const defaultTag =
+  [...tags].sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug))[0] ??
+  { slug: '', label: '', count: 0, related: [] };
 ---
 
 <LayoutWrapper title="Browse every topic on the blog" description="Every topic covered across the blog — OpenShift, Kubernetes, automation, observability — with post counts for each." url="/tags/">
   <SectionContainer>
     <PageTitle title="Tags" description={`${tags.length} tags across all posts`} />
 
-    <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {tags.map(([slug, { label, count }], i) => (
+    <div
+      class="readout readout--info tag-topology mb-12"
+      data-tag-map
+      data-tag-default={defaultTag.slug}
+      data-tag-graph={JSON.stringify({ edges })}
+    >
+      <div class="readout-head">
+        <span class="readout-tag">Topology</span>
+        <span class="ml-auto truncate" data-tag-status>
+          #{defaultTag.label} · {defaultTag.count} {defaultTag.count === 1 ? 'post' : 'posts'} · {defaultTag.related.length} {defaultTag.related.length === 1 ? 'link' : 'links'}
+        </span>
+      </div>
+
+      <div class="tag-map p-3 sm:p-4" data-tag-stage>
+        <svg class="tag-wires" data-tag-wires aria-hidden="true" focusable="false"></svg>
+        <ul class="tag-nodes" aria-label="Topic map">
+          {tags.map((tag) => (
+            <li key={tag.slug}>
+              <a
+                href={`/tags/${tag.slug}/`}
+                class={`tag-node flex min-h-[56px] items-center justify-between gap-2 border-2 border-ink px-3 py-2.5 shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper sm:gap-3 sm:px-4 sm:py-3 ${tag.accent}`}
+                data-tag-node={tag.slug}
+                data-tag-label={tag.label}
+                data-tag-count={tag.count}
+                aria-current={tag.slug === defaultTag.slug ? 'true' : undefined}
+              >
+                <span class="min-w-0 text-sm font-black uppercase tracking-tight text-ink sm:text-base">#{tag.label}</span>
+                <span class="shrink-0 border-2 border-ink bg-white px-1.5 py-0.5 text-xs font-black text-ink sm:px-2 sm:text-sm">
+                  {tag.count}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="border-t-2 border-ink dark:border-paper" data-tag-detail-wrap hidden>
+        <div class="sr-only" role="status" data-tag-live></div>
+        {tags.map((tag) => (
+          <div
+            class="tag-panel p-4 sm:p-5"
+            data-tag-panel={tag.slug}
+            tabindex="-1"
+            hidden={tag.slug !== defaultTag.slug}
+          >
+            <div class="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-display text-2xl font-black uppercase tracking-tight text-ink dark:text-paper">
+                    #{tag.label}
+                  </h2>
+                  <span class="border-2 border-ink bg-cyan px-2 py-0.5 font-mono text-xs font-bold uppercase text-ink dark:border-paper">
+                    {tag.count} {tag.count === 1 ? 'post' : 'posts'}
+                  </span>
+                </div>
+
+                <p class="mt-4 font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+                  Connected tags
+                </p>
+                {tag.related.length > 0 ? (
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    {tag.related.map((rel) => (
+                      <button
+                        type="button"
+                        class="tag-jump inline-flex min-h-[44px] items-center gap-2 border-2 border-ink bg-white px-3 py-2 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+                        data-tag-jump={rel.slug}
+                        aria-label={`#${rel.label}, ${rel.weight} shared ${rel.weight === 1 ? 'post' : 'posts'}`}
+                      >
+                        #{rel.label}
+                        <span class="border-2 border-ink bg-yellow px-1.5 py-0.5 text-ink dark:border-paper">
+                          {rel.weight} shared
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p class="mt-2 text-sm text-ink/70 dark:text-paper/70">
+                    No shared posts with another tag yet.
+                  </p>
+                )}
+
+                <a
+                  href={`/tags/${tag.slug}/`}
+                  class="mt-4 inline-flex min-h-[44px] items-center border-2 border-ink bg-yellow px-3 py-2 font-mono text-xs font-bold uppercase text-ink shadow-brutal-sm transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper"
+                >
+                  Open tag page &rarr;
+                </a>
+              </div>
+
+              <div>
+                <p class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+                  Matching posts
+                </p>
+                <ul class="mt-2 border-2 border-ink bg-white dark:border-paper dark:bg-ink">
+                  {tag.posts.map((post, index) => (
+                    <li class={index > 0 ? 'border-t-2 border-ink dark:border-paper' : ''}>
+                      <a href={`/blog/${post.slug}/`} class="group block p-3">
+                        <span class="block font-display text-sm font-black uppercase tracking-tight text-ink decoration-2 underline-offset-4 group-hover:underline dark:text-paper">
+                          {post.data.title}
+                        </span>
+                        <span class="mt-1 block font-mono text-xs font-bold uppercase text-ink/70 dark:text-paper/70">
+                          {formatDate(post.data.date)} · {readingTime(post.body)} min read
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div class="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2 dark:border-paper">
+      <h2 class="font-display text-lg font-black uppercase tracking-tight text-ink dark:text-paper">
+        All tags
+      </h2>
+      <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+        Direct index
+      </span>
+    </div>
+    <ul class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {tags.map((tag) => (
         <li>
           <a
-            href={`/tags/${slug}/`}
-            class="flex min-h-[44px] items-center justify-between gap-4 border-2 border-ink px-5 py-4 shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper ${accentCycle[i % accentCycle.length]}"
+            href={`/tags/${tag.slug}/`}
+            class={`flex min-h-[44px] items-center justify-between gap-4 border-2 border-ink px-5 py-4 shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper ${tag.accent}`}
           >
             <span class="font-black uppercase tracking-tight text-ink dark:text-paper">
-              #{label}
+              #{tag.label}
             </span>
             <span class="border-2 border-ink bg-white px-2 py-0.5 text-sm font-black text-ink dark:border-paper dark:bg-ink dark:text-paper">
-              {count}
+              {tag.count}
             </span>
           </a>
         </li>
@@ -44,3 +214,187 @@ const accentCycle = ['bg-yellow', 'bg-pink', 'bg-cyan', 'bg-green', 'bg-red'];
     </ul>
   </SectionContainer>
 </LayoutWrapper>
+
+<script is:inline data-astro-rerun>
+  (function () {
+    var root = document.querySelector('[data-tag-map]');
+    if (!root) return;
+
+    if (window.__tagAbort) window.__tagAbort.abort();
+    var navAbort = new AbortController();
+    window.__tagAbort = navAbort;
+    var signal = navAbort.signal;
+    document.addEventListener('astro:before-swap', function () { navAbort.abort(); }, { signal: signal });
+
+    var stage = root.querySelector('[data-tag-stage]');
+    var svg = root.querySelector('[data-tag-wires]');
+    var detailWrap = root.querySelector('[data-tag-detail-wrap]');
+    var nodes = Array.prototype.slice.call(root.querySelectorAll('[data-tag-node]'));
+    var panels = Array.prototype.slice.call(root.querySelectorAll('[data-tag-panel]'));
+    var jumps = Array.prototype.slice.call(root.querySelectorAll('[data-tag-jump]'));
+    var statusEl = root.querySelector('[data-tag-status]');
+    var liveEl = root.querySelector('[data-tag-live]');
+    var defaultSlug = root.getAttribute('data-tag-default') || '';
+    if (!stage || !svg || !nodes.length) return;
+
+    var graph = { edges: [] };
+    try {
+      graph = JSON.parse(root.getAttribute('data-tag-graph') || '{"edges":[]}');
+    } catch (e) {}
+    var edges = Array.isArray(graph.edges) ? graph.edges : [];
+
+    var nodeBySlug = {};
+    var labelBySlug = {};
+    var countBySlug = {};
+    var relatedSets = {};
+    for (var i = 0; i < nodes.length; i++) {
+      var id = nodes[i].getAttribute('data-tag-node');
+      nodeBySlug[id] = nodes[i];
+      labelBySlug[id] = nodes[i].getAttribute('data-tag-label') || id;
+      countBySlug[id] = parseInt(nodes[i].getAttribute('data-tag-count'), 10) || 0;
+      relatedSets[id] = {};
+    }
+    for (var e = 0; e < edges.length; e++) {
+      var a = edges[e][0];
+      var b = edges[e][1];
+      if (relatedSets[a]) relatedSets[a][b] = true;
+      if (relatedSets[b]) relatedSets[b][a] = true;
+    }
+
+    var selectedSlug = '';
+    var svgNS = 'http://www.w3.org/2000/svg';
+
+    function drawWires() {
+      var stageRect = stage.getBoundingClientRect();
+      if (stageRect.width <= 0 || stageRect.height <= 0) return;
+      svg.setAttribute('viewBox', '0 0 ' + stageRect.width.toFixed(1) + ' ' + stageRect.height.toFixed(1));
+      svg.setAttribute('width', String(Math.round(stageRect.width)));
+      svg.setAttribute('height', String(Math.round(stageRect.height)));
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+      function coords(slug) {
+        var el = nodeBySlug[slug];
+        if (!el) return null;
+        var r = el.getBoundingClientRect();
+        return {
+          x: r.left - stageRect.left + r.width / 2,
+          y: r.top - stageRect.top + r.height / 2,
+        };
+      }
+
+      function addLine(edge, active) {
+        var p1 = coords(edge[0]);
+        var p2 = coords(edge[1]);
+        if (!p1 || !p2) return;
+        var line = document.createElementNS(svgNS, 'line');
+        line.setAttribute('x1', p1.x.toFixed(1));
+        line.setAttribute('y1', p1.y.toFixed(1));
+        line.setAttribute('x2', p2.x.toFixed(1));
+        line.setAttribute('y2', p2.y.toFixed(1));
+        line.setAttribute('class', active ? 'tag-wire tag-wire--active' : 'tag-wire');
+        line.setAttribute('data-weight', String(edge[2]));
+        svg.appendChild(line);
+      }
+
+      for (var j = 0; j < edges.length; j++) {
+        var edge = edges[j];
+        if (edge[2] < 2) continue;
+        if (selectedSlug && (edge[0] === selectedSlug || edge[1] === selectedSlug)) continue;
+        addLine(edge, false);
+      }
+      if (selectedSlug) {
+        for (var k = 0; k < edges.length; k++) {
+          var activeEdge = edges[k];
+          if (activeEdge[0] !== selectedSlug && activeEdge[1] !== selectedSlug) continue;
+          addLine(activeEdge, true);
+        }
+      }
+    }
+
+    function select(slug, announce, skipHash) {
+      if (!nodeBySlug[slug]) return;
+      selectedSlug = slug;
+      var related = relatedSets[slug] || {};
+      var relatedCount = 0;
+      for (var key in related) if (related[key]) relatedCount++;
+
+      for (var n = 0; n < nodes.length; n++) {
+        var id = nodes[n].getAttribute('data-tag-node');
+        var isSelected = id === slug;
+        var isRelated = !isSelected && !!related[id];
+        if (isSelected) nodes[n].setAttribute('aria-current', 'true');
+        else nodes[n].removeAttribute('aria-current');
+        if (isRelated) nodes[n].setAttribute('data-related', 'true');
+        else nodes[n].removeAttribute('data-related');
+      }
+      for (var p = 0; p < panels.length; p++) {
+        panels[p].hidden = panels[p].getAttribute('data-tag-panel') !== slug;
+      }
+      if (statusEl) {
+        var postCount = countBySlug[slug];
+        statusEl.textContent = '#' + labelBySlug[slug] + ' \u00b7 ' + postCount + (postCount === 1 ? ' post' : ' posts') + ' \u00b7 ' + relatedCount + (relatedCount === 1 ? ' link' : ' links');
+      }
+      drawWires();
+      if (!skipHash && window.history && history.replaceState) {
+        history.replaceState(null, '', '#' + slug);
+      }
+      if (announce && liveEl) {
+        var liveCount = countBySlug[slug];
+        liveEl.textContent = 'Selected #' + labelBySlug[slug] + ', ' + liveCount + (liveCount === 1 ? ' post' : ' posts') + ', ' + relatedCount + ' connected ' + (relatedCount === 1 ? 'tag' : 'tags') + '.';
+      }
+    }
+
+    for (var n = 0; n < nodes.length; n++) {
+      (function (node) {
+        var slug = node.getAttribute('data-tag-node');
+        node.addEventListener('click', function (event) {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          select(slug, true, false);
+        }, { signal: signal });
+      })(nodes[n]);
+    }
+
+    for (var j = 0; j < jumps.length; j++) {
+      (function (button) {
+        button.addEventListener('click', function () {
+          var target = button.getAttribute('data-tag-jump');
+          if (!target || !nodeBySlug[target]) return;
+          select(target, true, false);
+          var panel = root.querySelector('[data-tag-panel="' + target + '"]');
+          if (panel) {
+            try { panel.focus({ preventScroll: true }); } catch (e) { panel.focus(); }
+          }
+        }, { signal: signal });
+      })(jumps[j]);
+    }
+
+    window.addEventListener('hashchange', function () {
+      var hash = '';
+      try { hash = decodeURIComponent(window.location.hash.replace(/^#/, '')); } catch (e) {}
+      if (nodeBySlug[hash]) select(hash, true, true);
+      else if (defaultSlug) select(defaultSlug, false, true);
+    }, { signal: signal });
+
+    if (detailWrap) detailWrap.hidden = false;
+
+    var initial = defaultSlug;
+    try {
+      var fromHash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+      if (nodeBySlug[fromHash]) initial = fromHash;
+    } catch (e) {}
+    if (!nodeBySlug[initial] && nodes.length) initial = nodes[0].getAttribute('data-tag-node');
+    select(initial, false, true);
+
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () { drawWires(); });
+      ro.observe(stage);
+      signal.addEventListener('abort', function () { ro.disconnect(); });
+    } else {
+      window.addEventListener('resize', drawWires, { signal: signal });
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { if (!signal.aborted) drawWires(); });
+    }
+  })();
+</script>

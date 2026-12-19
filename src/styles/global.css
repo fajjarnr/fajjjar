@@ -329,40 +329,119 @@ select {
   }
 }
 
-/* The backdrop is opaque from the first frame and fades out with the panel;
-   the panel is the only opacity source for the dialog itself, on the system's
-   one arrival curve. Both overlays settle down from the rule above them and
-   lift back into it. `display` is a discrete transition so the exit lands
-   before the panel leaves the layout; @starting-style sets the entry start. */
-#search-backdrop {
-  transition: opacity var(--dur-state) var(--ease-arrive);
+/* Page transitions: shared post titles morph while the root settles on the
+   arrival curve. The header and footer persist, so only content travels. */
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--dur-settle);
+  animation-timing-function: var(--ease-arrive);
 }
 
-#search-modal.hidden #search-backdrop {
-  opacity: 0;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-state);
+  animation-timing-function: var(--ease-arrive);
 }
 
-#search-modal {
-  transition: display var(--dur-settle);
-  transition-behavior: allow-discrete;
+/* Focus is moved to <main tabindex="-1"> after a client-side navigation so
+   readers land in the new context. It is a landmark, not a control: suppress
+   the page-wide outline a visual focus ring would draw around all content. */
+main:focus,
+main:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
-#search-modal.hidden {
-  transition-duration: var(--dur-state);
+/* Search palette. A native modal dialog supplies the top layer, focus
+   containment, Esc and focus return. Where same-document View Transitions
+   exist, the panel morphs from the header trigger via `search-surface`; the
+   fallback below is the system's drop-and-settle arrival, gated out when the
+   script enables the morph. */
+.search-dialog {
+  width: calc(100% - 2rem);
+  max-width: 32rem;
+  max-height: calc(100dvh - 2rem);
+  margin: 4rem auto auto;
+  padding: 0;
+  color: inherit;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
-#search-modal .relative {
+@media (min-width: 640px) {
+  .search-dialog {
+    margin-top: 5rem;
+  }
+}
+
+.search-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.search-dialog > :not(#search-results) {
+  flex: none;
+}
+
+#search-results {
+  min-height: 0;
+  max-height: min(20rem, 50dvh);
+}
+
+#search-results:empty {
+  display: none;
+}
+
+.search-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+html:not(.search-has-vt) .search-dialog {
   opacity: 1;
   translate: 0 0;
   transition:
     opacity var(--dur-settle) var(--ease-arrive),
-    translate var(--dur-settle) var(--ease-arrive);
+    translate var(--dur-settle) var(--ease-arrive),
+    display var(--dur-settle) allow-discrete,
+    overlay var(--dur-settle) allow-discrete;
 }
 
-#search-modal.hidden .relative {
+html:not(.search-has-vt) .search-dialog:not([open]) {
   opacity: 0;
   translate: 0 -12px;
   transition-duration: var(--dur-state);
+}
+
+html:not(.search-has-vt) .search-dialog::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--dur-state) var(--ease-arrive),
+    display var(--dur-state) allow-discrete,
+    overlay var(--dur-state) allow-discrete;
+}
+
+html:not(.search-has-vt) .search-dialog:not([open])::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  html:not(.search-has-vt) .search-dialog[open] {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+
+  html:not(.search-has-vt) .search-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+::view-transition-group(search-surface) {
+  animation-duration: var(--dur-settle);
+  animation-timing-function: var(--ease-arrive);
 }
 
 #mobile-nav-panel {
@@ -382,7 +461,6 @@ select {
 }
 
 @starting-style {
-  #search-modal .relative,
   #mobile-nav-panel {
     opacity: 0;
     translate: 0 -12px;
@@ -395,25 +473,173 @@ select {
   animation: slide-in-right var(--dur-settle) var(--ease-arrive) both;
 }
 
-/* Search results land in sequence: the readout body reports, then the hits.
-   Capped at 200ms, same sibling-index()/nth-child fallback split as .stagger. */
-#search-results > a {
-  animation: boot-up 260ms var(--ease-arrive) both;
+/* Search results land in sequence once, when the palette opens. Filtering
+   while typing swaps the list without replaying the stagger, so keystrokes
+   never flicker. `backwards` keeps the selected option's press transform
+   from being pinned by the animation's fill. The index travels on --i so the
+   stagger works across group boundaries in every browser. */
+#search-results.is-entering .search-option {
+  animation: boot-up 260ms var(--ease-arrive) backwards;
+  animation-delay: min(calc(var(--i, 0) * 40ms), 200ms);
 }
 
-@supports (animation-delay: calc(sibling-index() * 0.1s)) {
-  #search-results > a {
-    animation-delay: min(calc((sibling-index() - 1) * 40ms), 200ms);
-  }
+.search-group {
+  display: grid;
+  gap: 0.5rem;
 }
 
-@supports not (animation-delay: calc(sibling-index() * 0.1s)) {
-  #search-results > a:nth-child(1) { animation-delay: 0ms; }
-  #search-results > a:nth-child(2) { animation-delay: 40ms; }
-  #search-results > a:nth-child(3) { animation-delay: 80ms; }
-  #search-results > a:nth-child(4) { animation-delay: 120ms; }
-  #search-results > a:nth-child(5) { animation-delay: 160ms; }
-  #search-results > a:nth-child(n + 6) { animation-delay: 200ms; }
+.search-group + .search-group {
+  margin-top: 0.375rem;
+}
+
+.search-group-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(17, 17, 17, 0.6);
+}
+
+.dark .search-group-label {
+  color: rgba(255, 253, 245, 0.6);
+}
+
+/* Palette hits: square bordered rows; the active option is filled State
+   Yellow with its highlight inverted so it never sits yellow on yellow. */
+.search-option {
+  display: block;
+  border: 2px solid #111111;
+  background: #FFFFFF;
+  color: #111111;
+  padding: 0.625rem 0.75rem;
+  box-shadow: 3px 3px 0 var(--shadow-color);
+  transition:
+    transform var(--dur-feedback) ease-out,
+    box-shadow var(--dur-feedback) ease-out,
+    background-color var(--dur-state) ease,
+    color var(--dur-state) ease;
+}
+
+.dark .search-option {
+  border-color: #FFFDF5;
+  background: #111111;
+  color: #FFFDF5;
+}
+
+.search-option:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+}
+
+#search-results .search-option[aria-selected="true"] {
+  border-color: #111111;
+  background-color: #FFE500;
+  color: #111111;
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+.dark #search-results .search-option[aria-selected="true"] {
+  border-color: #FFFDF5;
+  background-color: #FFE500;
+  color: #111111;
+}
+
+.search-option-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: inherit;
+}
+
+.search-option-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: rgba(17, 17, 17, 0.7);
+}
+
+.dark .search-option-summary {
+  color: rgba(255, 253, 245, 0.7);
+}
+
+.search-option-meta {
+  margin-top: 0.375rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: rgba(17, 17, 17, 0.7);
+}
+
+.dark .search-option-meta {
+  color: rgba(255, 253, 245, 0.7);
+}
+
+#search-results .search-option[aria-selected="true"] .search-option-summary,
+#search-results .search-option[aria-selected="true"] .search-option-meta {
+  color: rgba(17, 17, 17, 0.72);
+}
+
+.search-hit {
+  background: #FFE500;
+  color: #111111;
+  padding: 0 0.1em;
+}
+
+#search-results .search-option[aria-selected="true"] .search-hit {
+  background: #111111;
+  color: #FFFDF5;
+}
+
+.search-empty {
+  border: 2px dashed #111111;
+  padding: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.dark .search-empty {
+  border-color: #FFFDF5;
+}
+
+.search-empty-title {
+  font-weight: 700;
+}
+
+.search-empty-note {
+  margin-top: 0.25rem;
+  color: rgba(17, 17, 17, 0.7);
+}
+
+.dark .search-empty-note {
+  color: rgba(255, 253, 245, 0.7);
+}
+
+.search-kbd {
+  display: inline-block;
+  border: 2px solid currentColor;
+  padding: 0 0.25rem;
+  margin-right: 0.125rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.3;
 }
 
 /* Hover glow on primary buttons */
@@ -437,9 +663,13 @@ select {
 /* Reduced motion keeps every state change and drops the movement: arrivals
    become a plain fade, stagger and loops go, and the press stays instant. */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .reveal,
   .stagger > *,
-  #search-results > a {
+  #search-results.is-entering .search-option {
     animation: panel-fade 200ms ease both;
     animation-delay: 0ms !important;
   }
@@ -449,28 +679,37 @@ select {
   }
 
   /* Overlays keep the state change and lose the travel. */
-  #search-modal,
-  #search-modal.hidden,
-  #mobile-nav-panel {
+  #mobile-nav-panel,
+  html:not(.search-has-vt) .search-dialog,
+  html:not(.search-has-vt) .search-dialog::backdrop {
     transition-duration: var(--dur-feedback);
   }
 
-  #search-backdrop,
-  #search-modal .relative {
-    transition-duration: var(--dur-feedback);
-  }
-
-  #search-modal.hidden .relative,
-  #mobile-nav-panel.hidden {
+  #mobile-nav-panel.hidden,
+  html:not(.search-has-vt) .search-dialog:not([open]) {
     translate: none;
     transition-duration: var(--dur-feedback);
   }
 
   @starting-style {
-    #search-modal .relative,
-    #mobile-nav-panel {
+    #mobile-nav-panel,
+    html:not(.search-has-vt) .search-dialog[open] {
       translate: none;
     }
+  }
+
+  .search-option {
+    transition:
+      background-color var(--dur-state) ease,
+      color var(--dur-state) ease,
+      box-shadow var(--dur-feedback) ease;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 
   a,
@@ -987,6 +1226,211 @@ select {
   border-bottom: 0;
 }
 
+/* Article console rail: the sticky table of contents becomes an instrument.
+   A wire runs through one station node per heading and fills with reading
+   progress; nodes mark passed / active / upcoming, and the readout reports
+   position, page progress, and time left. On small screens the sticky strip
+   grows a draggable chapter scrubber. State also stays in words (aria-current,
+   aria-valuetext, mono readouts), so colour is never the only carrier. */
+:root {
+  /* Static fallbacks for no-JS renders; the article script measures the real
+     sticky header and updates these before first paint of the rail. */
+  --site-header-h: 71px;
+  --article-strip-h: 0px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --site-header-h: 75px;
+  }
+}
+
+.article-strip {
+  top: var(--site-header-h, 60px);
+}
+
+article.post-prose :is(h2, h3, h4)[id] {
+  scroll-margin-top: calc(var(--site-header-h, 60px) + var(--article-strip-h, 0px) + 0.75rem);
+}
+
+.toc-rail {
+  padding-left: 1.5rem;
+}
+
+.toc-rail::before {
+  content: '';
+  position: absolute;
+  top: var(--wire-top, 10px);
+  bottom: var(--wire-bottom, 10px);
+  left: 5px;
+  width: 2px;
+  background: #111111;
+}
+
+.dark .toc-rail::before {
+  background: #FFFDF5;
+}
+
+.toc-wire-fill {
+  position: absolute;
+  top: var(--wire-top, 10px);
+  left: 5px;
+  width: 2px;
+  height: 0;
+  background: #FF1493;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.toc-link {
+  position: relative;
+  z-index: 1;
+}
+
+/* Station nodes sit on the wire: upcoming is hollow, passed is filled ink,
+   active is State Yellow with a heavier offset. */
+.toc-link::before {
+  content: '';
+  position: absolute;
+  top: calc(0.6875em - 6px);
+  left: -24px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #111111;
+  background: #FFFDF5;
+  box-sizing: border-box;
+  z-index: 2;
+}
+
+.dark .toc-link::before {
+  border-color: #FFFDF5;
+  background: #111111;
+}
+
+.toc-link[data-toc-state="passed"]::before {
+  background: #111111;
+}
+
+.dark .toc-link[data-toc-state="passed"]::before {
+  background: #FFFDF5;
+}
+
+.toc-link[data-toc-state="active"]::before {
+  top: calc(0.6875em - 7px);
+  left: -25px;
+  width: 14px;
+  height: 14px;
+  border-color: #111111;
+  background: #FFE500;
+  box-shadow: 2px 2px 0 var(--shadow-color);
+}
+
+.toc-link[data-toc-state="active"] {
+  text-decoration-thickness: 4px;
+}
+
+.toc-link[aria-current="location"] {
+  text-decoration-thickness: 4px;
+}
+
+.toc-link:hover::before {
+  border-color: #FF1493;
+}
+
+.toc-link[data-toc-state="active"]:hover::before {
+  border-color: #111111;
+}
+
+/* Mobile chapter scrubber: a 44px hit area around a 4px rail with station
+   ticks and a yellow thumb. Hidden until the article script reveals it. */
+.toc-scrub-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.toc-scrub-track.is-dragging {
+  cursor: grabbing;
+}
+
+.toc-scrub-rail {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: #111111;
+}
+
+.dark .toc-scrub-rail {
+  background: #FFFDF5;
+}
+
+.toc-scrub-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  background: #FF1493;
+  pointer-events: none;
+}
+
+.toc-scrub-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.toc-scrub-tick {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  background: #111111;
+  opacity: 0.55;
+}
+
+.dark .toc-scrub-tick {
+  background: #FFFDF5;
+}
+
+.toc-scrub-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #111111;
+  background: #FFE500;
+  box-shadow: 2px 2px 0 var(--shadow-color);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.reading-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-1px);
+  background: currentColor;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #reading-progress {
+    transition: none;
+  }
+}
+
 /* Hero topology schematic: flat signal fills, hard rules, one sync pulse.
    Colour stays on the control plane and the two status rows; the cluster
    frames themselves are ink-on-paper so the drawing reads as a drawing. */
@@ -1010,10 +1454,17 @@ select {
 
 .topo-node {
   fill: #FFFFFF;
+  stroke: #111111;
 }
 
 .dark .topo-node {
   fill: #111111;
+  stroke: #FFFDF5;
+}
+
+/* The selected target carries a heavier ink rule, not a colour. */
+.topo-node[data-selected="true"] {
+  stroke-width: 4;
 }
 
 .topo-text {
@@ -1037,8 +1488,40 @@ select {
   fill: #111111;
 }
 
+/* The idle loop is opt-in once script has taken over: before that (no JS, OG
+   card) the schematic is a still, so nothing moves without a pause control. */
 .topo-pulse {
   fill: #FF1493;
+  opacity: 0;
+  transition: opacity var(--dur-feedback) ease;
+}
+
+.topo-loop-on .topo-pulse {
+  opacity: 1;
+}
+
+/* While the one-shot command is in flight it is the only moving signal, and
+   the visitor's pause switch hides the idle loop outright. */
+.topo-busy .topo-pulse,
+.topo-loop-paused .topo-pulse {
+  opacity: 0;
+}
+
+/* The one-shot reconcile command: hidden before its turn, then it runs the
+   wires from the control plane to the target cluster and hides again. */
+.topo-command {
+  fill: #FF1493;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.topo-command.is-flying {
+  opacity: 1;
+}
+
+.topo-chip {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 /* The boot sequence: the schematic powers on rather than fading in. Wires draw
@@ -1166,6 +1649,111 @@ select {
   }
 }
 
+/* Target selector and action in the readout footer. Selected uses the state
+   yellow; the action carries the action magenta only while a fault is there
+   to heal. `aria-disabled` stays focusable so a keyboard user keeps their
+   place while a reconcile is in flight. Cluster ids are data, so the target
+   buttons keep their lowercase case. */
+.readout .topo-target[aria-pressed="true"] {
+  background-color: #FFE500;
+  color: #111111;
+}
+
+.topo-action {
+  background-color: #FF1493;
+  color: #111111;
+}
+
+.topo-action[data-mode="reset"] {
+  background-color: #FFFFFF;
+  color: #111111;
+}
+
+.dark .topo-action[data-mode="reset"] {
+  background-color: #111111;
+  color: #FFFDF5;
+}
+
+.topo-target[aria-disabled="true"],
+.topo-action[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+  transform: none;
+}
+
+.topo-target[aria-disabled="true"]:active,
+.topo-action[aria-disabled="true"]:active {
+  box-shadow: none !important;
+  transform: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Series runbook schematic and post rail
+   The same drawing vocabulary as the hero topology, applied to content
+   navigation: one horizontal bus, one station per part, a status chip per
+   station. Read state is recorded in localStorage when a post is opened.
+   --------------------------------------------------------------------------- */
+.series-wire line {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: topo-draw 260ms ease-out both;
+}
+
+.series-node-land {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: topo-land 320ms var(--ease-arrive) both;
+}
+
+.series-target[aria-pressed="true"] {
+  background-color: #FFE500;
+  color: #111111;
+}
+
+.dark .series-target[aria-pressed="true"] {
+  background-color: #FFE500;
+  color: #111111;
+}
+
+.series-rail-node[aria-current="page"] {
+  background-color: #FFE500;
+  color: #111111;
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+.dark .series-rail-node[aria-current="page"] {
+  background-color: #FFE500;
+  color: #111111;
+  border-color: #FFFDF5;
+}
+
+/* Scroll-driven prose reveal: sections rise as they enter the viewport,
+   tied to scroll position, so the page reads as one continuous instrument
+   rather than a set of staggered fades. Unsupported browsers and reduced
+   motion get the static prose unchanged. */
+@keyframes prose-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .post-prose.prose > div > :is(h2, h3, blockquote, pre, .code-block, .diagram-block, .markdown-alert, .table-wrapper, img) {
+      animation: prose-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
 
 /* ---------------------------------------------------------------------------
    Mermaid diagrams
@@ -1192,7 +1780,7 @@ select {
   content: 'DIAGRAM';
   display: block;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #111111;
@@ -1211,4 +1799,667 @@ select {
 
 @media (max-width: 640px) {
   .post-prose pre.mermaid svg { min-width: 540px; }
+}
+
+/* Diagram frame: the rendered schematic gets an Expand control and an
+   interactive viewer (pan, zoom, copy source, download SVG). */
+.diagram-block {
+  position: relative;
+  margin: 2rem 0;
+}
+
+.diagram-block > pre.mermaid {
+  margin: 0;
+}
+
+.diagram-expand {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  min-height: 44px;
+  border: 2px solid #111111;
+  background: #FFE500;
+  padding: 0 0.75rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #111111;
+  box-shadow: 3px 3px 0 var(--shadow-color);
+  cursor: pointer;
+  transition:
+    transform var(--dur-feedback) ease-out,
+    box-shadow var(--dur-feedback) ease-out,
+    background-color var(--dur-state) ease;
+}
+
+.diagram-expand:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+}
+
+.diagram-dialog {
+  width: calc(100vw - 2rem);
+  max-width: 1100px;
+  height: calc(100dvh - 2rem);
+  max-height: 820px;
+  margin: auto;
+  padding: 0;
+  border: 2px solid #111111;
+  background: #FFFFFF;
+  color: #111111;
+  box-shadow: 7px 7px 0 var(--shadow-color);
+  overflow: hidden;
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--dur-settle) var(--ease-arrive),
+    translate var(--dur-settle) var(--ease-arrive),
+    display var(--dur-settle) allow-discrete,
+    overlay var(--dur-settle) allow-discrete;
+}
+
+.dark .diagram-dialog {
+  border-color: #FFFDF5;
+  background: #111111;
+  color: #FFFDF5;
+}
+
+.diagram-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.diagram-dialog:not([open]) {
+  opacity: 0;
+  translate: 0 -12px;
+  transition-duration: var(--dur-state);
+}
+
+@starting-style {
+  .diagram-dialog[open] {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+
+.diagram-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.diagram-dialog-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 2px solid #111111;
+  padding: 0.5rem 0.75rem;
+}
+
+.dark .diagram-dialog-bar {
+  border-color: #FFFDF5;
+}
+
+.diagram-dialog-foot {
+  border-bottom: 0;
+  border-top: 2px solid #111111;
+}
+
+.dark .diagram-dialog-foot {
+  border-color: #FFFDF5;
+}
+
+.diagram-dialog-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.diagram-dialog-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.diagram-zoom {
+  min-width: 3.5rem;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.diagram-btn {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #111111;
+  background: #FFFFFF;
+  padding: 0 0.75rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #111111;
+  box-shadow: 3px 3px 0 var(--shadow-color);
+  cursor: pointer;
+  transition:
+    transform var(--dur-feedback) ease-out,
+    box-shadow var(--dur-feedback) ease-out,
+    background-color var(--dur-state) ease,
+    color var(--dur-state) ease;
+}
+
+.dark .diagram-btn {
+  border-color: #FFFDF5;
+  background: #111111;
+  color: #FFFDF5;
+}
+
+.diagram-btn:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+}
+
+.diagram-hint {
+  margin-left: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(17, 17, 17, 0.6);
+}
+
+.dark .diagram-hint {
+  color: rgba(255, 253, 245, 0.6);
+}
+
+@media (max-width: 639px) {
+  .diagram-hint {
+    display: none;
+  }
+}
+
+.diagram-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #FFFDF5;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.diagram-stage:active {
+  cursor: grabbing;
+}
+
+.diagram-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.diagram-canvas svg {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
+/* Reduced motion for the additions above. Kept at the end so it follows the
+   base rules it overrides. */
+@media (prefers-reduced-motion: reduce) {
+  .series-wire line {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .series-node-land {
+    animation: panel-fade 200ms ease both;
+    animation-delay: 0ms !important;
+  }
+
+  .diagram-expand,
+  .diagram-btn {
+    transition:
+      background-color var(--dur-state) ease,
+      color var(--dur-state) ease,
+      box-shadow var(--dur-feedback) ease;
+  }
+
+  .diagram-dialog {
+    transition-duration: var(--dur-feedback);
+  }
+
+  .diagram-dialog:not([open]) {
+    translate: none;
+    transition-duration: var(--dur-feedback);
+  }
+
+  @starting-style {
+    .diagram-dialog[open] {
+      translate: none;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Topic topology
+   /tags renders the tag index as a wired map: HTML nodes on the grid, an SVG
+   overlay drawing co-occurrence edges between node centres. Strong edges
+   (shared by 2+ posts) stay visible; selecting a node lights its own edges
+   in Alert Magenta, marks connected nodes, and opens the detail panel. The
+   plain list below remains the no-JS index.
+   --------------------------------------------------------------------------- */
+.tag-map {
+  position: relative;
+}
+
+.tag-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tag-nodes {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .tag-nodes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .tag-nodes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tag-wire {
+  stroke: #111111;
+  stroke-width: 3;
+  opacity: 0.45;
+}
+
+.dark .tag-wire {
+  stroke: #FFFDF5;
+}
+
+.tag-wire--active {
+  stroke: #FF1493;
+  stroke-width: 5;
+  opacity: 1;
+}
+
+.dark .tag-wire--active {
+  stroke: #FF1493;
+}
+
+/* Selection is a 4px ink frame plus State Yellow fill; connected tags carry
+   an Alert Magenta offset. The detail panel repeats both facts in words. */
+.tag-node[aria-current="true"],
+.dark .tag-node[aria-current="true"] {
+  border-color: #111111;
+  border-width: 4px;
+  background-color: #FFE500;
+  box-shadow: 4px 4px 0 var(--shadow-color);
+}
+
+.tag-node[data-related="true"] {
+  box-shadow: 4px 4px 0 #FF1493;
+}
+
+.tag-panel:focus,
+.tag-panel:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Archive flight recorder
+   /blog controls (tag, series, read state, sort) stay hidden until script
+   runs; selected chips press down on State Yellow, and the read marker on a
+   card is a green chip labelled READ so state never rides on colour alone.
+   --------------------------------------------------------------------------- */
+.archive-chip[aria-pressed="true"],
+.dark .archive-chip[aria-pressed="true"] {
+  border-color: #111111;
+  background-color: #FFE500;
+  color: #111111;
+  box-shadow: 2px 2px 0 var(--shadow-color);
+  transform: translate(1px, 1px);
+}
+
+.archive-chip[aria-pressed="true"]:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+}
+
+.archive-read {
+  display: inline-flex;
+  align-items: center;
+}
+
+.archive-read[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Route power-cycle + active nav signal
+   ClientRouter swaps pages through the View Transitions API: the old page
+   holds while the new page wipes down on the arrival curve, and shared post
+   titles keep their morph. Active nav links carry a State Yellow chip with a
+   heavier border, so the current route is never colour alone (aria-current).
+   --------------------------------------------------------------------------- */
+@keyframes route-power-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+::view-transition-old(root) {
+  animation: none;
+  opacity: 1;
+}
+
+::view-transition-new(root) {
+  animation: route-power-in var(--dur-settle) var(--ease-arrive) both;
+}
+
+.nav-link[data-active="true"],
+.dark .nav-link[data-active="true"] {
+  border-color: #111111;
+  background-color: #FFE500;
+  color: #111111;
+  box-shadow: 2px 2px 0 var(--shadow-color);
+  text-decoration: none;
+}
+
+.dark .nav-link[data-active="true"] {
+  border-color: #FFFDF5;
+}
+
+.nav-link[data-active="true"]:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+  text-decoration-color: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+   Reading state: home resume band + series runbook rack
+   Resume and progress read localStorage read history. Hidden until script
+   fills them, so the no-JS pages stay complete without empty chrome.
+   --------------------------------------------------------------------------- */
+.resume-band[hidden],
+.resume-ticks[hidden],
+.series-progress[hidden],
+.series-meter[hidden],
+.series-state[hidden] {
+  display: none;
+}
+
+.resume-ticks {
+  display: flex;
+}
+
+.resume-tick {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #111111;
+  background: #FFFDF5;
+}
+
+.dark .resume-tick {
+  border-color: #FFFDF5;
+  background: #111111;
+}
+
+.resume-tick[data-read="true"] {
+  background: #22F06B;
+  border-color: #111111;
+}
+
+.dark .resume-tick[data-read="true"] {
+  background: #22F06B;
+  border-color: #FFFDF5;
+}
+
+.series-progress {
+  display: inline-flex;
+}
+
+.series-meter {
+  height: 8px;
+  border-bottom: 2px solid #111111;
+  background: #F3F0E6;
+  overflow: hidden;
+}
+
+.dark .series-meter {
+  border-bottom-color: #FFFDF5;
+  background: #111111;
+}
+
+.series-meter-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #FF1493;
+  transition: width var(--dur-state) var(--ease-arrive);
+}
+
+.series-stations {
+  position: relative;
+}
+
+.series-stations::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(1rem + 17px);
+  width: 2px;
+  background: #111111;
+  z-index: 0;
+}
+
+.dark .series-stations::before {
+  background: #FFFDF5;
+}
+
+@media (min-width: 640px) {
+  .series-stations::before {
+    left: calc(1.5rem + 17px);
+  }
+}
+
+.series-station {
+  position: relative;
+  z-index: 1;
+}
+
+.series-node {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  min-width: 34px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #111111;
+  background: #FFFDF5;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #111111;
+}
+
+.dark .series-node {
+  border-color: #FFFDF5;
+  background: #111111;
+  color: #FFFDF5;
+}
+
+.series-station:hover {
+  background-color: #FFE500;
+}
+
+.series-station:hover .series-station-title {
+  color: #111111;
+}
+
+.series-station:hover .series-station-meta {
+  color: #111111;
+}
+
+.series-state {
+  display: inline-flex;
+  border-color: #111111;
+  background: #F3F0E6;
+  color: #111111;
+}
+
+.dark .series-state {
+  border-color: #FFFDF5;
+}
+
+.series-station[data-read="true"] .series-state {
+  background: #22F06B;
+  border-color: #111111;
+  color: #111111;
+}
+
+.dark .series-station[data-read="true"] .series-state {
+  border-color: #FFFDF5;
+}
+
+.dark .series-station:hover .series-state {
+  border-color: #111111;
+}
+
+/* ---------------------------------------------------------------------------
+   About rack elevation + projects patch bay
+   The about page mounts its content as rack units with a unit rail; the
+   projects page frames each project as a patch-bay module with its target
+   readout and a row of port squares.
+   --------------------------------------------------------------------------- */
+.rack-unit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .rack-unit {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+}
+
+.rack-rail {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 2px solid #111111;
+  background: #F3F0E6;
+  padding: 0.5rem 0.75rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #111111;
+}
+
+.dark .rack-rail {
+  border-bottom-color: #FFFDF5;
+  background: #111111;
+  color: #FFFDF5;
+}
+
+@media (min-width: 640px) {
+  .rack-rail {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    border-bottom: 0;
+    border-right: 2px solid #111111;
+    padding: 1.25rem 0.5rem;
+  }
+
+  .dark .rack-rail {
+    border-right-color: #FFFDF5;
+  }
+}
+
+.rack-screw {
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+}
+
+.rack-bullet {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 0.45rem;
+  background: #111111;
+}
+
+.dark .rack-bullet {
+  background: #FFFDF5;
+}
+
+.patch-ports {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.patch-port {
+  width: 12px;
+  height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .series-meter-fill {
+    transition: none;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+    clip-path: none;
+  }
 }

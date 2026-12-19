@@ -4,7 +4,7 @@ date: '2025-08-19'
 tags: ['astro', 'images']
 summary: 'Reference images from Markdown and from frontmatter, and keep asset paths consistent.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 images: ['/static/images/og-default.png', '/static/images/logo.svg']
 ---
 

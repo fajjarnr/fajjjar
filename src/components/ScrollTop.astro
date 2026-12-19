@@ -14,24 +14,31 @@
 </button>
 
 
-<script is:inline>
+<script is:inline data-astro-rerun>
   (function() {
-    var scrollTopBtn = document.getElementById('scroll-top');
-
     function handleScroll() {
-      if (!scrollTopBtn) return;
+      var button = document.getElementById('scroll-top');
+      if (!button) return;
       if (window.scrollY > 300) {
-        scrollTopBtn.classList.remove('hidden');
+        button.classList.remove('hidden');
       } else {
-        scrollTopBtn.classList.add('hidden');
+        button.classList.add('hidden');
       }
     }
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
+    // The button is replaced on each client-side navigation; listeners live on
+    // window/document once and look the current element up by id.
+    if (!window.__scrollTopBound) {
+      window.__scrollTopBound = true;
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      document.addEventListener('click', function(event) {
+        var target = event.target && event.target.closest ? event.target.closest('#scroll-top') : null;
+        if (!target) return;
+        var smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+      });
+    }
 
-    scrollTopBtn?.addEventListener('click', function() {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    handleScroll();
   })();
 </script>

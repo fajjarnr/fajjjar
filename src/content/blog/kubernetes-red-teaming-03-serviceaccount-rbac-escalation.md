@@ -4,7 +4,7 @@ date: '2026-12-10'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
 summary: 'Token ServiceAccount adalah identitas API di dalam Pod. Petakan izinnya dengan can-i --list atau SelfSubjectRulesReview, lalu pilih jalur naiknya ke cluster-admin, lengkap dengan lab rbac-lab di atas redteam-lab dari Bagian 0.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 draft: false
 series: 'Kubernetes Red Teaming'
 seriesPart: 3

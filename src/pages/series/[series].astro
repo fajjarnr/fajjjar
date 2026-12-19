@@ -5,6 +5,7 @@ import SectionContainer from '../../components/SectionContainer.astro';
 import Link from '../../components/Link.astro';
 import { formatDate, readingTime, slugTag } from '../../utils/blog';
 import { getSeries, type SeriesGroup } from '../../utils/series';
+import SeriesSchematic from '../../components/SeriesSchematic.astro';
 
 export async function getStaticPaths() {
   // Astro runs getStaticPaths in a separate module; frontmatter consts are not visible there.
@@ -46,6 +47,10 @@ const { group, accent } = Astro.props;
       </p>
     </div>
 
+    <div class="mb-10">
+      <SeriesSchematic name={group.name} posts={group.posts} />
+    </div>
+
     <article class="border-2 border-ink bg-white shadow-brutal-md dark:border-paper dark:bg-ink">
       <div class={`h-4 border-b-2 border-ink dark:border-paper ${accent}`}></div>
       <ol class="divide-y-2 divide-ink dark:divide-paper">
@@ -55,7 +60,7 @@ const { group, accent } = Astro.props;
               {String(post.data.seriesPart ?? n + 1).padStart(2, '0')}
             </span>
             <div class="min-w-0">
-              <h2 class="font-display font-black uppercase tracking-tight text-lg text-ink dark:text-paper">
+              <h2 class="font-display font-black uppercase tracking-tight text-lg text-ink dark:text-paper" style={`view-transition-name: post-title-${post.slug}`}>
                 <Link href={`/blog/${post.slug}/`} class="text-ink dark:text-paper">
                   {post.data.title}
                 </Link>

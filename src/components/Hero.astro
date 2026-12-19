@@ -64,6 +64,6 @@ const { asCard = false } = Astro.props;
 
   <!-- The positioning line, drawn: one control plane keeping three clusters in sync -->
   <div class="reveal">
-    <TopologyDiagram />
+    <TopologyDiagram interactive={!asCard} />
   </div>
 </div>

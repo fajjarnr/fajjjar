@@ -2,13 +2,14 @@
 import { getCollection } from 'astro:content';
 import LayoutWrapper from '../../components/LayoutWrapper.astro';
 import SectionContainer from '../../components/SectionContainer.astro';
-import { slugTag } from '../../utils/blog';
+import { readingTime, slugTag } from '../../utils/blog';
 import { getSeries } from '../../utils/series';
 
 const posts = await getCollection('blog', ({ data }) => !data.draft);
 const series = getSeries(posts);
 
 const accentCycle = ['bg-yellow', 'bg-pink', 'bg-cyan', 'bg-green', 'bg-red'];
+const pad = (n: number) => String(n).padStart(2, '0');
 ---
 
 <LayoutWrapper
@@ -38,24 +39,136 @@ const accentCycle = ['bg-yellow', 'bg-pink', 'bg-cyan', 'bg-green', 'bg-red'];
       </div>
     )}
 
-    <section aria-label="All series" class="space-y-6">
-      {series.map((group, i) => (
-        <a
-          href={`/series/${slugTag(group.name)}/`}
-          class="block border-2 border-ink shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-none dark:border-paper"
-        >
-          <article>
-            <header class={`flex flex-wrap items-center justify-between gap-3 px-6 py-5 ${accentCycle[i % accentCycle.length]}`}>
-            <h2 class="font-display text-xl font-black uppercase tracking-tight text-ink">
-              {group.name}
-            </h2>
-            <span class="border-2 border-ink bg-white px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-ink dark:text-paper">
-              {group.posts.length} parts
-            </span>
+    <section aria-label="All series" class="space-y-8">
+      {series.map((group, i) => {
+        const slug = slugTag(group.name);
+        const parts = group.posts.map((post, n) => ({
+          slug: post.slug,
+          part: pad(post.data.seriesPart ?? n + 1),
+          title: post.data.title,
+          minutes: readingTime(post.body),
+        }));
+        const totalMin = parts.reduce((sum, part) => sum + part.minutes, 0);
+        const firstHref = `/blog/${parts[0].slug}/`;
+        return (
+          <article
+            class="series-rack border-2 border-ink bg-white shadow-brutal-md dark:border-paper dark:bg-ink"
+            data-series-rack
+            data-series-slug={slug}
+          >
+            <header class={`flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-ink px-4 py-3 dark:border-paper sm:px-6 ${accentCycle[i % accentCycle.length]}`}>
+              <h2 class="font-display text-xl font-black uppercase tracking-tight text-ink">
+                <a href={`/series/${slug}/`} class="underline-offset-4 hover:underline decoration-2">
+                  {group.name}
+                </a>
+              </h2>
+              <span class="border-2 border-ink bg-white px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-ink dark:text-paper">
+                {parts.length} parts · {totalMin} min
+              </span>
+              <span class="series-progress items-center border-2 border-ink bg-ink px-2 py-1 font-mono text-xs font-black uppercase text-paper dark:border-paper dark:bg-paper dark:text-ink" data-series-progress hidden></span>
+              <a
+                href={firstHref}
+                class="ml-auto inline-flex min-h-[44px] items-center border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+                data-series-continue
+              >
+                Start series
+              </a>
             </header>
+
+            <div class="series-meter" data-series-meter hidden aria-hidden="true">
+              <span class="series-meter-fill" data-series-meter-fill></span>
+            </div>
+
+            <ol class="series-stations m-0 list-none p-0">
+              {parts.map((part) => (
+                <li class="border-t-2 border-ink first:border-t-0 dark:border-paper">
+                  <a
+                    href={`/blog/${part.slug}/`}
+                    class="series-station flex min-h-[56px] items-center gap-3 px-4 py-3 sm:px-6"
+                    data-series-part={part.slug}
+                  >
+                    <span class="series-node">{part.part}</span>
+                    <span class="series-station-title min-w-0 flex-1 font-display text-sm font-black uppercase tracking-tight text-ink dark:text-paper sm:text-base">
+                      {part.title}
+                    </span>
+                    <span class="series-station-meta hidden shrink-0 font-mono text-xs font-bold uppercase text-ink/70 dark:text-paper/70 sm:inline">
+                      {part.minutes} min
+                    </span>
+                    <span class="series-state shrink-0 items-center border-2 border-ink px-2 py-1 font-mono text-xs font-bold uppercase" data-series-state hidden>
+                      UNREAD
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
           </article>
-        </a>
-      ))}
+        );
+      })}
     </section>
   </SectionContainer>
+
+  <script is:inline data-astro-rerun>
+    (function () {
+      var racks = document.querySelectorAll('[data-series-rack]');
+      for (var r = 0; r < racks.length; r++) {
+        (function (rack) {
+          var slug = rack.getAttribute('data-series-slug');
+          var read = [];
+          try {
+            var stored = JSON.parse(localStorage.getItem('series-read:' + slug) || '[]');
+            read = Array.isArray(stored) ? stored : [];
+          } catch (e) {}
+
+          var parts = rack.querySelectorAll('[data-series-part]');
+          var total = parts.length;
+          var readCount = 0;
+          var nextHref = '';
+          var nextPartLabel = '';
+
+          for (var i = 0; i < parts.length; i++) {
+            var part = parts[i];
+            var id = part.getAttribute('data-series-part');
+            var done = read.indexOf(id) !== -1;
+            if (done) readCount++;
+            else if (!nextHref) {
+              nextHref = part.getAttribute('href');
+              var node = part.querySelector('.series-node');
+              nextPartLabel = node ? node.textContent.trim() : '';
+            }
+            part.setAttribute('data-read', done ? 'true' : 'false');
+            var state = part.querySelector('[data-series-state]');
+            if (state) {
+              state.textContent = done ? 'READ' : 'UNREAD';
+              state.hidden = false;
+            }
+          }
+
+          var progress = rack.querySelector('[data-series-progress]');
+          if (progress) {
+            progress.textContent = readCount + ' / ' + total + ' READ';
+            progress.hidden = false;
+          }
+
+          var meter = rack.querySelector('[data-series-meter]');
+          var fill = rack.querySelector('[data-series-meter-fill]');
+          if (meter && fill) {
+            fill.style.width = (total ? Math.round((readCount / total) * 100) : 0) + '%';
+            meter.hidden = false;
+          }
+
+          var cont = rack.querySelector('[data-series-continue]');
+          if (cont) {
+            var firstHref = parts.length ? parts[0].getAttribute('href') : '';
+            if (nextHref) {
+              cont.href = nextHref;
+              cont.textContent = readCount > 0 ? 'Continue \u00b7 part ' + nextPartLabel : 'Start series';
+            } else {
+              cont.href = firstHref;
+              cont.textContent = 'Review from part 01';
+            }
+          }
+        })(racks[r]);
+      }
+    })();
+  </script>
 </LayoutWrapper>

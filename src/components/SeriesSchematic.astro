@@ -1,0 +1,288 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { formatDate, readingTime, slugTag } from '../utils/blog';
+
+interface Props {
+  name: string;
+  posts: CollectionEntry<'blog'>[];
+}
+
+const { name, posts } = Astro.props;
+const slug = slugTag(name);
+const pad = (n: number) => String(n).padStart(2, '0');
+
+// Schematic geometry: six stations on one horizontal bus. Node width 76, gap
+// 28 — five gaps fit 720px with 62px margins. Add another part and the gap
+// shrinks; the diagram stays one row.
+const NODE_W = 76;
+const GAP = 28;
+const ROW_W = posts.length * NODE_W + (posts.length - 1) * GAP;
+const START_X = Math.round((720 - ROW_W) / 2);
+const Y = 30;
+const MID_Y = Y + 32;
+const xFor = (i: number) => START_X + i * (NODE_W + GAP);
+---
+
+<div class="readout readout--info" data-series-schematic data-series-slug={slug}>
+  <div class="readout-head">
+    <span class="readout-tag">Series</span>
+    <span class="ml-auto truncate" data-series-status>{posts.length} parts</span>
+  </div>
+
+  <div class="p-3">
+    <svg
+      viewBox="0 0 720 140"
+      class="h-auto w-full"
+      role="img"
+      aria-labelledby="series-schematic-title series-schematic-desc"
+    >
+      <title id="series-schematic-title">Runbook schematic: {name}</title>
+      <desc id="series-schematic-desc" data-series-desc>
+        {posts.length} parts on one wired path, read left to right. Select a part to read its summary.
+      </desc>
+
+      <g class="series-wire topo-ink" stroke-width="2" fill="none">
+        {posts.slice(0, -1).map((_, i) => (
+          <line
+            x1={xFor(i) + NODE_W}
+            y1={MID_Y}
+            x2={xFor(i + 1)}
+            y2={MID_Y}
+            style={`animation-delay: ${120 + i * 90}ms`}
+          />
+        ))}
+      </g>
+
+      {posts.map((post, i) => {
+        const part = pad(post.data.seriesPart ?? i + 1);
+        return (
+          <g class="series-node-land" style={`animation-delay: ${160 + i * 90}ms`}>
+            <rect class="topo-shadow" x={xFor(i) + 4} y={Y + 4} width={NODE_W} height="64" />
+            <rect
+              class="topo-node"
+              data-series-node={post.slug}
+              data-selected={i === 0 ? 'true' : 'false'}
+              x={xFor(i)}
+              y={Y}
+              width={NODE_W}
+              height="64"
+              stroke-width="2"
+            />
+            <text class="topo-text topo-text--ink" x={xFor(i) + NODE_W / 2} y={MID_Y + 7} text-anchor="middle" font-size="20">
+              {part}
+            </text>
+            <g data-series-chip={post.slug}>
+              <rect
+                data-series-chip-rect
+                x={xFor(i)}
+                y="104"
+                width={NODE_W}
+                height="22"
+                fill="#F3F0E6"
+                stroke="#111111"
+                stroke-width="2"
+              />
+              <text
+                class="topo-text topo-text--ink"
+                data-series-chip-text
+                x={xFor(i) + NODE_W / 2}
+                y="119"
+                text-anchor="middle"
+                font-size="10"
+              >
+                UNREAD
+              </text>
+            </g>
+          </g>
+        );
+      })}
+    </svg>
+  </div>
+
+  <div class="border-t-2 border-ink p-3 dark:border-paper" data-series-console>
+    <div class="hidden flex-wrap items-center gap-2" role="group" aria-label="Choose a part" data-series-targets>
+      <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+        Target
+      </span>
+      {posts.map((post, i) => (
+        <button
+          type="button"
+          class="series-target inline-flex min-h-[44px] min-w-[44px] items-center justify-center border-2 border-ink bg-white px-2 font-mono text-xs font-bold text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+          data-series-target={post.slug}
+          aria-pressed={i === 0 ? 'true' : 'false'}
+          aria-label={`Part ${pad(post.data.seriesPart ?? i + 1)} — ${post.data.title}`}
+        >
+          {pad(post.data.seriesPart ?? i + 1)}
+        </button>
+      ))}
+    </div>
+
+    <div class="sr-only" role="status" data-series-live></div>
+
+    <div class="mt-3">
+      {posts.map((post, i) => (
+        <div data-series-detail={post.slug} hidden={i !== 0}>
+          <p class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+            Part {pad(post.data.seriesPart ?? i + 1)} · {formatDate(post.data.date)} · {readingTime(post.body)} min read
+          </p>
+          <h3 class="mt-2 font-display text-xl font-black uppercase tracking-tight text-ink dark:text-paper">
+            {post.data.title}
+          </h3>
+          {post.data.summary && (
+            <p class="mt-2 text-sm leading-relaxed text-ink/70 dark:text-paper/70">{post.data.summary}</p>
+          )}
+          {post.data.tags.length > 0 && (
+            <div class="mt-3 flex flex-wrap gap-2">
+              {post.data.tags.map((tag) => (
+                <span class="border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-bold uppercase text-ink dark:border-paper dark:bg-cyan dark:text-ink">
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+          <a
+            href={`/blog/${post.slug}/`}
+            class="mt-4 inline-flex min-h-[44px] items-center border-2 border-ink bg-pink px-4 py-2 font-display text-sm font-black uppercase tracking-tight text-ink shadow-brutal-sm transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper"
+          >
+            Open part
+          </a>
+        </div>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script is:inline data-astro-rerun>
+  (function () {
+    var root = document.querySelector('[data-series-schematic]');
+    if (!root) return;
+
+    if (window.__seriesAbort) window.__seriesAbort.abort();
+    var navAbort = new AbortController();
+    window.__seriesAbort = navAbort;
+    var signal = navAbort.signal;
+    document.addEventListener('astro:before-swap', function () { navAbort.abort(); }, { signal: signal });
+
+    var slug = root.getAttribute('data-series-slug');
+    var key = 'series-read:' + slug;
+    var targetsWrap = root.querySelector('[data-series-targets]');
+    var targets = Array.prototype.slice.call(root.querySelectorAll('[data-series-target]'));
+    var details = Array.prototype.slice.call(root.querySelectorAll('[data-series-detail]'));
+    var nodes = Array.prototype.slice.call(root.querySelectorAll('[data-series-node]'));
+    var chips = Array.prototype.slice.call(root.querySelectorAll('[data-series-chip]'));
+    var statusEl = root.querySelector('[data-series-status]');
+    var descEl = root.querySelector('[data-series-desc]');
+    var liveEl = root.querySelector('[data-series-live]');
+    var total = targets.length;
+    var selected = targets.length ? targets[0].getAttribute('data-series-target') : '';
+
+    function readSet() {
+      try {
+        var stored = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(stored) ? stored : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    var read = readSet();
+
+    function isRead(id) {
+      return read.indexOf(id) !== -1;
+    }
+
+    function pad(value) {
+      return (value < 10 ? '0' : '') + value;
+    }
+
+    function paintChips() {
+      var count = 0;
+      for (var i = 0; i < chips.length; i++) {
+        var id = chips[i].getAttribute('data-series-chip');
+        var done = isRead(id);
+        if (done) count++;
+        var rect = chips[i].querySelector('[data-series-chip-rect]');
+        var text = chips[i].querySelector('[data-series-chip-text]');
+        if (rect) rect.setAttribute('fill', done ? '#22F06B' : '#F3F0E6');
+        if (text) text.textContent = done ? 'READ' : 'UNREAD';
+      }
+      if (statusEl) statusEl.textContent = count + ' of ' + total + ' read';
+    }
+
+    function render() {
+      for (var i = 0; i < targets.length; i++) {
+        var id = targets[i].getAttribute('data-series-target');
+        var isSelected = id === selected;
+        targets[i].setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        for (var n = 0; n < nodes.length; n++) {
+          if (nodes[n].getAttribute('data-series-node') === id) {
+            nodes[n].setAttribute('data-selected', isSelected ? 'true' : 'false');
+          }
+        }
+        for (var d = 0; d < details.length; d++) {
+          if (details[d].getAttribute('data-series-detail') === id) {
+            details[d].hidden = !isSelected;
+          }
+        }
+      }
+      if (descEl) {
+        var chosen = null;
+        for (var j = 0; j < targets.length; j++) {
+          if (targets[j].getAttribute('data-series-target') === selected) chosen = targets[j];
+        }
+        descEl.textContent =
+          total + ' parts on one wired path, read left to right. Selected: ' +
+          (chosen ? chosen.getAttribute('aria-label') : selected) +
+          ', ' + (isRead(selected) ? 'read' : 'unread') + '.';
+      }
+    }
+
+    function select(id, announceIt) {
+      if (!id || id === selected) return;
+      selected = id;
+      render();
+      if (announceIt && liveEl) {
+        var label = '';
+        for (var i = 0; i < targets.length; i++) {
+          if (targets[i].getAttribute('data-series-target') === id) label = targets[i].getAttribute('aria-label');
+        }
+        liveEl.textContent = 'Selected ' + label + '.';
+      }
+    }
+
+    // The controls are progressive enhancement; without JS the list below the
+    // instrument is still the complete index.
+    if (targetsWrap) targetsWrap.classList.remove('hidden');
+
+    for (var t = 0; t < targets.length; t++) {
+      targets[t].addEventListener('click', function () {
+        select(this.getAttribute('data-series-target'), true);
+      });
+    }
+    for (var n = 0; n < nodes.length; n++) {
+      (function (node) {
+        // Listen on the station group so its number text and status chip
+        // are part of the same click target as the frame.
+        var station = node.parentNode;
+        if (!station) return;
+        station.style.cursor = 'pointer';
+        station.addEventListener('click', function () {
+          select(node.getAttribute('data-series-node'), true);
+        });
+      })(nodes[n]);
+    }
+
+    // Default target: the first unread part, so the runbook picks up where the
+    // reader left off; if everything is read, start from the top.
+    for (var k = 0; k < targets.length; k++) {
+      var candidate = targets[k].getAttribute('data-series-target');
+      if (!isRead(candidate)) {
+        selected = candidate;
+        break;
+      }
+    }
+
+    paintChips();
+    render();
+  })();
+</script>

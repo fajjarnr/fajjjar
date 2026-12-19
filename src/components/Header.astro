@@ -4,9 +4,15 @@ import { headerNavLinks } from '../data/headerNavLinks';
 import ThemeSwitch from './ThemeSwitch.astro';
 import SearchButton from './SearchButton.astro';
 import MobileNav from './MobileNav.astro';
+
+const currentPath = (Astro.url.pathname || '/').replace(/\/+$/, '') || '/';
+const isActive = (href: string) => {
+  const target = href.replace(/\/+$/, '') || '/';
+  return currentPath === target || currentPath.startsWith(target + '/');
+};
 ---
 
-<header class="sticky top-0 z-50 border-b-[3px] border-ink bg-paper dark:border-paper dark:bg-ink">
+<header transition:persist="site-header" class="sticky top-0 z-50 border-b-[3px] border-ink bg-paper dark:border-paper dark:bg-ink">
   <nav aria-label="Main" class="mx-auto flex max-w-[1400px] items-center justify-between px-4 py-3 sm:px-6">
     <div class="flex items-center gap-3">
       <a
@@ -18,11 +24,14 @@ import MobileNav from './MobileNav.astro';
     </div>
 
     <!-- Desktop nav -->
-    <div class="hidden items-center gap-6 md:flex">
+    <div class="hidden items-center gap-4 md:flex">
       {headerNavLinks.map((link) => (
         <a
           href={link.href}
-          class="font-display font-bold text-ink underline decoration-transparent decoration-2 underline-offset-4 transition-all hover:decoration-ink dark:text-paper dark:hover:decoration-paper"
+          data-nav-link={link.href}
+          data-active={isActive(link.href) ? 'true' : undefined}
+          aria-current={isActive(link.href) ? 'page' : undefined}
+          class="nav-link border-2 border-transparent px-2 py-1 font-display font-bold text-ink underline decoration-transparent decoration-2 underline-offset-4 transition-all hover:decoration-ink dark:text-paper dark:hover:decoration-paper"
         >
           {link.title}
         </a>
@@ -72,5 +81,40 @@ import MobileNav from './MobileNav.astro';
         toggle.focus();
       }
     });
+
+    window.addEventListener('astro:before-swap', function() {
+      setOpen(false);
+    });
+  })();
+</script>
+
+<script is:inline>
+  (function() {
+    if (window.__navActiveBound) return;
+    window.__navActiveBound = true;
+
+    function normalize(value) {
+      return (value || '/').replace(/\/+$/, '') || '/';
+    }
+
+    function setActive() {
+      var path = normalize(window.location.pathname);
+      var links = document.querySelectorAll('[data-nav-link]');
+      for (var i = 0; i < links.length; i++) {
+        var link = links[i];
+        var href = normalize(link.getAttribute('data-nav-link'));
+        var active = path === href || path.indexOf(href + '/') === 0;
+        if (active) {
+          link.setAttribute('data-active', 'true');
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('data-active');
+          link.removeAttribute('aria-current');
+        }
+      }
+    }
+
+    setActive();
+    document.addEventListener('astro:page-load', setActive);
   })();
 </script>

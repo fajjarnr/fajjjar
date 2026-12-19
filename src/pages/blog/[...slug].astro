@@ -4,6 +4,7 @@ import LayoutWrapper from '../../components/LayoutWrapper.astro';
 import PostFooter from '../../components/PostFooter.astro';
 import ProseEnhancements from '../../components/ProseEnhancements.astro';
 import MermaidDiagrams from '../../components/MermaidDiagrams.astro';
+import SeriesRail from '../../components/SeriesRail.astro';
 import { formatDate, formatDateLong, readingTime, slugTag } from '../../utils/blog';
 import { relatedPosts, seriesFor } from '../../utils/series';
 import { siteMetadata } from '../../data/siteMetadata';
@@ -31,7 +32,7 @@ const {
   tags,
   authors: authorIds,
   images,
-  layout,
+  postLayout,
   canonicalUrl,
 } = entry.data;
 
@@ -40,6 +41,7 @@ const url = canonicalUrl ?? `/blog/${entry.slug}/`;
 const readingMinutes = readingTime(entry.body);
 
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const pad = (n: number) => String(n).padStart(2, '0');
 
 const resolvedAuthors = (
   await Promise.all(authorIds.map((id) => getEntry('authors', id)))
@@ -47,7 +49,7 @@ const resolvedAuthors = (
 
 const shareUrl = new URL(url, siteMetadata.siteUrl).href;
 const shareText = encodeURIComponent(title);
-const banner = layout === 'PostBanner' ? images?.[0] : undefined;
+const banner = postLayout === 'PostBanner' ? images?.[0] : undefined;
 
 const allPosts = await getCollection('blog', ({ data }) => !data.draft);
 const related = relatedPosts(entry, allPosts, 3);
@@ -70,7 +72,49 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
   publishedTime={date.toISOString()}
   tags={tags}
 >
-  <div class="mx-auto max-w-[1400px] px-4 py-12 sm:px-6">
+  <div
+    class="mx-auto max-w-[1400px] px-4 py-12 sm:px-6"
+    data-post-page
+    data-post-slug={entry.slug}
+    data-reading={readingMinutes}
+  >
+    {toc.length > 0 && (
+      <div class="article-strip sticky z-40 -mx-4 -mt-12 mb-6 border-b-2 border-ink bg-paper dark:border-paper dark:bg-ink sm:-mx-6 lg:hidden">
+        <div class="flex items-center gap-2 px-4 py-2 sm:px-6" aria-hidden="true">
+          <span class="border-2 border-ink bg-yellow px-1.5 py-0.5 font-mono text-xs font-bold text-ink dark:border-paper" data-toc-pos>
+            {`${pad(1)} / ${pad(toc.length)}`}
+          </span>
+          <span class="min-w-0 flex-1 truncate font-display text-sm font-black uppercase tracking-tight text-ink dark:text-paper" data-toc-current>
+            {toc[0].text}
+          </span>
+          <span class="font-mono text-xs font-bold text-ink/70 dark:text-paper/70" data-toc-pct>0%</span>
+        </div>
+        <div class="toc-scrub border-t-2 border-ink px-4 pb-2 pt-1 dark:border-paper sm:px-6" data-toc-scrub-wrap hidden>
+          <div
+            class="toc-scrub-track"
+            data-toc-scrub
+            role="slider"
+            tabindex="0"
+            aria-label="Chapter scrubber"
+            aria-valuemin="1"
+            aria-valuemax={toc.length}
+            aria-valuenow="1"
+            aria-valuetext={`${pad(1)} of ${pad(toc.length)}: ${toc[0].text}`}
+          >
+            <div class="toc-scrub-rail">
+              <span class="toc-scrub-fill" data-toc-scrub-fill></span>
+              <span class="toc-scrub-ticks" data-toc-scrub-ticks></span>
+              <span class="toc-scrub-thumb" data-toc-scrub-thumb></span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3 font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70" aria-hidden="true">
+            <span data-toc-left>{readingMinutes} min left</span>
+            <span class="min-w-0 truncate text-right" data-toc-scrub-label>Drag or use arrows</span>
+          </div>
+        </div>
+      </div>
+    )}
+
     <div class="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_360px]">
       <!-- Main content -->
       <article class="post-prose prose min-w-0 max-w-none">
@@ -94,7 +138,7 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
              prose is its contents. -->
         <!-- Title. Line-height lives in global.css, not here: Tailwind's
              text-5xl also emits a line-height and wins over leading-*. -->
-        <h1 class="font-display text-3xl font-black uppercase italic tracking-tight text-ink underline decoration-4 underline-offset-[10px] dark:text-paper sm:text-5xl break-words">
+        <h1 class="font-display text-3xl font-black uppercase italic tracking-tight text-ink underline decoration-4 underline-offset-[10px] dark:text-paper sm:text-5xl break-words" style={`view-transition-name: post-title-${entry.slug}`}>
           {title}
         </h1>
 
@@ -122,19 +166,11 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
           </div>
         )}
 
-        <!-- Series position, when this post is part of one -->
+        <!-- Series position, when this post is part of one: a wired rail of
+             every part, with the current one marked, and the post recorded as
+             read for the series runbook schematic. -->
         {series && (
-          <div class="mt-8 flex flex-wrap items-center gap-3 border-2 border-ink bg-paper-muted px-4 py-3 shadow-brutal-sm dark:border-paper dark:bg-ink">
-            <span class="border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-cyan dark:text-ink">
-              Part {entry.data.seriesPart ?? series.position} of {series.total}
-            </span>
-            <a
-              href={`/series/${slugTag(series.name)}/`}
-              class="font-display text-sm font-black uppercase tracking-tight text-ink underline decoration-2 underline-offset-4 hover:decoration-4 dark:text-paper"
-            >
-              {series.name}
-            </a>
-          </div>
+          <SeriesRail name={series.name} posts={series.posts} currentSlug={entry.slug} />
         )}
 
         <!-- Content: Panel White, bounded by the system's 2px rule and a Brutal
@@ -196,7 +232,7 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
                     <p class="font-mono text-xs font-bold uppercase text-ink/70 dark:text-paper/70">
                       {formatDate(post.data.date)}
                     </p>
-                    <h3 class="mt-2 font-display text-sm font-black uppercase tracking-tight text-ink decoration-2 underline-offset-4 group-hover:underline dark:text-paper">
+                    <h3 class="mt-2 font-display text-sm font-black uppercase tracking-tight text-ink decoration-2 underline-offset-4 group-hover:underline dark:text-paper" style={`view-transition-name: post-title-${post.slug}`}>
                       {post.data.title}
                     </h3>
                   </a>
@@ -213,24 +249,40 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
       <!-- Sticky sidebar -->
       <aside class="hidden lg:block">
         <div class="sticky top-24 space-y-6">
-          <!-- Table of contents -->
+          <!-- Table of contents: a runbook rail, not just a list.
+               The wire fills as sections are read and the station nodes mark
+               passed / active / upcoming; the mono readout reports position,
+               page progress, and time left; headings keep native anchors. -->
           {toc.length > 0 && (
-            <nav class="border-2 border-ink bg-white p-5 shadow-brutal-md dark:border-paper dark:bg-ink">
-              <h2 class="font-display text-sm font-black uppercase tracking-tight text-ink dark:text-paper">
-                On this page
-              </h2>
-              <ul class="mt-3 space-y-2">
-                {toc.map((heading) => (
-                  <li key={heading.slug} class={heading.depth === 3 ? 'ml-4' : ''}>
-                    <a
-                      href={`#${heading.slug}`}
-                      class="font-bold text-sm text-ink underline decoration-2 underline-offset-4 hover:decoration-4 dark:text-paper"
-                    >
-                      {heading.text}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+            <nav
+              class="border-2 border-ink bg-white p-5 shadow-brutal-md dark:border-paper dark:bg-ink"
+              aria-labelledby="toc-title"
+            >
+              <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b-2 border-ink pb-3 dark:border-paper">
+                <h2 id="toc-title" class="font-display text-sm font-black uppercase tracking-tight text-ink dark:text-paper">
+                  On this page
+                </h2>
+                <span class="whitespace-nowrap font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70" data-toc-readout aria-hidden="true">
+                  {`${pad(1)} / ${pad(toc.length)} \u00b7 0% \u00b7 ${readingMinutes} min left`}
+                </span>
+              </div>
+              <div class="toc-rail relative mt-4" data-toc-rail>
+                <span class="toc-wire-fill" data-toc-fill aria-hidden="true"></span>
+                <ul class="space-y-2.5">
+                  {toc.map((heading, index) => (
+                    <li key={heading.slug} class={heading.depth === 3 ? 'ml-4' : ''}>
+                      <a
+                        href={`#${heading.slug}`}
+                        class="toc-link block font-bold text-sm leading-snug text-ink underline decoration-2 underline-offset-4 hover:decoration-4 dark:text-paper"
+                        aria-current={index === 0 ? 'location' : undefined}
+                        data-toc-state={index === 0 ? 'active' : 'todo'}
+                      >
+                        {heading.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </nav>
           )}
 
@@ -294,26 +346,376 @@ const next = series ? series.next : position < byDate.length - 1 ? byDate[positi
 <ProseEnhancements />
 
 <!-- Reading progress: a hairline at the very top of the viewport, filled in
-     the action colour. No panel, no label — just the position in the page. -->
+     the action colour, with a tick at each section boundary. Position lives
+     on the hairline and in the console rail readouts, never as a label over
+     the prose. -->
 <div class="fixed top-0 left-0 right-0 z-[60] h-1 bg-transparent" aria-hidden="true">
   <div id="reading-progress" class="h-full bg-pink transition-[width] duration-100" style="width: 0%"></div>
+  <div id="reading-ticks" class="absolute inset-0"></div>
 </div>
 
-<script is:inline>
+<script is:inline data-astro-rerun>
   (function () {
+    var page = document.querySelector('[data-post-page]');
+    var slug = page ? page.getAttribute('data-post-slug') : '';
+    if (slug) {
+      try {
+        var storedRead = JSON.parse(localStorage.getItem('read-posts') || '[]');
+        var readList = Array.isArray(storedRead) ? storedRead : [];
+        if (readList.indexOf(slug) === -1) {
+          readList.push(slug);
+          if (readList.length > 100) readList = readList.slice(readList.length - 100);
+          localStorage.setItem('read-posts', JSON.stringify(readList));
+        }
+      } catch (e) {}
+    }
+
     var bar = document.getElementById('reading-progress');
     if (!bar) return;
 
-    function update() {
-      var doc = document.documentElement;
-      var scrollable = doc.scrollHeight - window.innerHeight;
-      var ratio = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 1;
-      bar.style.width = ratio * 100 + '%';
+    if (window.__railAbort) window.__railAbort.abort();
+    var navAbort = new AbortController();
+    window.__railAbort = navAbort;
+    var signal = navAbort.signal;
+
+    var readingMinutes = page ? parseInt(page.getAttribute('data-reading'), 10) || 1 : 1;
+    var ticks = document.getElementById('reading-ticks');
+    var tocRail = document.querySelector('[data-toc-rail]');
+    var tocLinks = tocRail ? Array.prototype.slice.call(tocRail.querySelectorAll('a[href^="#"]')) : [];
+    var headings = tocLinks.map(function (link) {
+      return document.getElementById(link.getAttribute('href').slice(1));
+    });
+    var wireFill = tocRail ? tocRail.querySelector('[data-toc-fill]') : null;
+    var readout = document.querySelector('[data-toc-readout]');
+    var strip = document.querySelector('.article-strip');
+    var stripPos = document.querySelector('[data-toc-pos]');
+    var stripCurrent = document.querySelector('[data-toc-current]');
+    var stripPct = document.querySelector('[data-toc-pct]');
+    var stripLeft = document.querySelector('[data-toc-left]');
+    var scrubWrap = document.querySelector('[data-toc-scrub-wrap]');
+    var scrub = document.querySelector('[data-toc-scrub]');
+    var scrubRail = scrub ? scrub.querySelector('.toc-scrub-rail') : null;
+    var scrubFill = scrub ? scrub.querySelector('[data-toc-scrub-fill]') : null;
+    var scrubThumb = scrub ? scrub.querySelector('[data-toc-scrub-thumb]') : null;
+    var scrubTicks = scrub ? scrub.querySelector('[data-toc-scrub-ticks]') : null;
+    var scrubLabel = document.querySelector('[data-toc-scrub-label]');
+    var header = document.querySelector('header');
+    var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var raf = 0;
+    var active = -1;
+    var within = 0;
+    var stripHeight = 0;
+    var dragging = false;
+    var dragPointer = null;
+    var preview = -1;
+    var jumpTarget = -1;
+    var jumpUntil = 0;
+
+    function pad(value) { return (value < 10 ? '0' : '') + value; }
+    function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+    function now() { return window.performance ? window.performance.now() : Date.now(); }
+    function headerHeight() { return header ? Math.round(header.getBoundingClientRect().height) : 60; }
+    function anchorOffset(offset) { return offset + stripHeight + 12; }
+
+    function setMetrics() {
+      var h = headerHeight();
+      document.documentElement.style.setProperty('--site-header-h', h + 'px');
+      stripHeight = 0;
+      if (strip && getComputedStyle(strip).display !== 'none') {
+        stripHeight = Math.round(strip.getBoundingClientRect().height);
+      }
+      document.documentElement.style.setProperty('--article-strip-h', stripHeight + 'px');
+      return h;
     }
 
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    function maxScroll() { return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); }
+    function ratio() {
+      var max = maxScroll();
+      return max > 0 ? clamp(window.scrollY / max, 0, 1) : 1;
+    }
+
+    function activeHeading(offset) {
+      var current = 0;
+      var threshold = anchorOffset(offset);
+      for (var i = 0; i < headings.length; i++) {
+        var heading = headings[i];
+        if (heading && heading.getBoundingClientRect().top <= threshold) current = i;
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+        current = headings.length - 1;
+      }
+      return current;
+    }
+
+    function chapterState(offset, progress) {
+      var current = activeHeading(offset);
+      var part = 0;
+      var n = headings.length;
+      if (n <= 1) return { index: current, part: progress };
+      if (current >= n - 1) return { index: current, part: 1 };
+      var threshold = anchorOffset(offset);
+      var here = headings[current] ? headings[current].getBoundingClientRect().top : threshold;
+      var next = headings[current + 1] ? headings[current + 1].getBoundingClientRect().top : threshold;
+      part = next > here ? clamp((threshold - here) / (next - here), 0, 1) : 0;
+      return { index: current, part: part };
+    }
+
+    function stationY(index) {
+      var link = tocLinks[index];
+      if (!tocRail || !link) return 0;
+      var railRect = tocRail.getBoundingClientRect();
+      var linkRect = link.getBoundingClientRect();
+      var lineHeight = parseFloat(getComputedStyle(link).lineHeight) || linkRect.height;
+      return linkRect.top - railRect.top + Math.min(lineHeight, linkRect.height) / 2;
+    }
+
+    function paintWire(index, part) {
+      var n = headings.length;
+      if (!tocRail || !wireFill || !n) return;
+      var railRect = tocRail.getBoundingClientRect();
+      var first = stationY(0);
+      var last = stationY(n - 1);
+      tocRail.style.setProperty('--wire-top', first.toFixed(1) + 'px');
+      tocRail.style.setProperty('--wire-bottom', Math.max(0, railRect.height - last).toFixed(1) + 'px');
+      var fraction = n > 1 ? clamp((index + part) / (n - 1), 0, 1) : 0;
+      wireFill.style.height = Math.max(0, (last - first) * fraction).toFixed(1) + 'px';
+    }
+
+    function scrubText(index) {
+      var n = headings.length;
+      var text = tocLinks[index] ? tocLinks[index].textContent.trim() : '';
+      return pad(index + 1) + ' of ' + pad(n) + ': ' + text;
+    }
+
+    function paintScrub(index, part, isPreview, progress) {
+      var n = headings.length;
+      if (!scrub || !n) return;
+      var idx = clamp(index, 0, n - 1);
+      var fraction;
+      if (isPreview) fraction = n > 1 ? idx / (n - 1) : 0;
+      else if (n > 1) fraction = clamp((idx + part) / (n - 1), 0, 1);
+      else fraction = clamp(progress, 0, 1);
+      var pct = (fraction * 100).toFixed(2) + '%';
+      if (scrubFill) scrubFill.style.width = pct;
+      if (scrubThumb) scrubThumb.style.left = pct;
+      scrub.setAttribute('aria-valuenow', String(idx + 1));
+      scrub.setAttribute('aria-valuetext', scrubText(idx) + ', ' + Math.round(fraction * 100) + '%');
+    }
+
+    function applyState(index, part, progress) {
+      var n = headings.length;
+      if (!n) return;
+      var idx = clamp(index, 0, n - 1);
+      var pctNum = Math.round(progress * 100);
+      var pct = pctNum + '%';
+      var pos = pad(idx + 1) + ' / ' + pad(n);
+      var left = Math.max(0, Math.ceil(readingMinutes * (1 - progress)));
+      var currentText = tocLinks[idx] ? tocLinks[idx].textContent.trim() : '';
+      for (var i = 0; i < tocLinks.length; i++) {
+        if (i === idx) tocLinks[i].setAttribute('aria-current', 'location');
+        else tocLinks[i].removeAttribute('aria-current');
+        tocLinks[i].setAttribute('data-toc-state', i < idx ? 'passed' : i === idx ? 'active' : 'todo');
+      }
+      if (stripPos) stripPos.textContent = pos;
+      if (stripCurrent) stripCurrent.textContent = currentText;
+      if (stripPct) stripPct.textContent = pct;
+      if (stripLeft) stripLeft.textContent = left + ' min left';
+      if (readout) readout.textContent = pos + ' \u00b7 ' + pct + ' \u00b7 ' + left + ' min left';
+      paintWire(idx, part);
+      paintScrub(idx, part, false, progress);
+      if (scrubLabel && !dragging) scrubLabel.textContent = 'Drag or use arrows';
+    }
+
+    function buildTicks(offset) {
+      if (!ticks) return;
+      ticks.textContent = '';
+      if (!headings.length) return;
+      var max = maxScroll();
+      if (max <= 0) return;
+      var spacing = anchorOffset(offset);
+      for (var i = 0; i < headings.length; i++) {
+        var heading = headings[i];
+        if (!heading) continue;
+        var top = heading.getBoundingClientRect().top + window.scrollY - spacing;
+        var pct = Math.min(98, Math.max(2, (top / max) * 100));
+        var tick = document.createElement('span');
+        tick.className = 'reading-tick';
+        tick.style.left = pct.toFixed(2) + '%';
+        ticks.appendChild(tick);
+      }
+    }
+
+    function buildScrubTicks() {
+      if (!scrubTicks) return;
+      scrubTicks.textContent = '';
+      var n = headings.length;
+      for (var i = 0; i < n; i++) {
+        var tick = document.createElement('span');
+        tick.className = 'toc-scrub-tick';
+        tick.style.left = (n > 1 ? (i / (n - 1)) * 100 : 0) + '%';
+        scrubTicks.appendChild(tick);
+      }
+    }
+
+    function previewScrub(index) {
+      var n = headings.length;
+      if (!n) return;
+      var idx = clamp(index, 0, n - 1);
+      preview = idx;
+      var fraction = n > 1 ? idx / (n - 1) : 0;
+      var pct = (fraction * 100).toFixed(2) + '%';
+      if (scrubFill) scrubFill.style.width = pct;
+      if (scrubThumb) scrubThumb.style.left = pct;
+      if (scrub) {
+        scrub.setAttribute('aria-valuenow', String(idx + 1));
+        scrub.setAttribute('aria-valuetext', scrubText(idx) + ', ' + Math.round(fraction * 100) + '%');
+      }
+      if (stripPos) stripPos.textContent = pad(idx + 1) + ' / ' + pad(n);
+      if (stripCurrent && tocLinks[idx]) stripCurrent.textContent = tocLinks[idx].textContent.trim();
+      if (stripPct) stripPct.textContent = Math.round(fraction * 100) + '%';
+      if (scrubLabel) scrubLabel.textContent = dragging ? 'Release to jump' : 'Jumping to chapter';
+    }
+
+    function jumpTo(index) {
+      var n = headings.length;
+      if (!n) return;
+      var idx = clamp(index, 0, n - 1);
+      var heading = headings[idx];
+      if (!heading) return;
+      var smooth = !(reduceMotion && reduceMotion.matches);
+      jumpTarget = idx;
+      jumpUntil = now() + 1200;
+      active = idx;
+      within = 0;
+      applyState(idx, 0, ratio());
+      heading.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+      if (window.history && history.replaceState) history.replaceState(null, '', '#' + heading.id);
+      schedule();
+    }
+
+    function indexFromPointer(event) {
+      if (!scrubRail) return 0;
+      var rect = scrubRail.getBoundingClientRect();
+      if (rect.width <= 0) return 0;
+      var x = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+      return Math.round(x * Math.max(0, headings.length - 1));
+    }
+
+    function endDrag(cancel) {
+      if (!dragging) return;
+      dragging = false;
+      if (scrub) {
+        scrub.classList.remove('is-dragging');
+        if (dragPointer !== null && scrub.releasePointerCapture) {
+          try { scrub.releasePointerCapture(dragPointer); } catch (e) {}
+        }
+      }
+      dragPointer = null;
+      var target = preview;
+      preview = -1;
+      if (cancel || target < 0) {
+        applyState(active < 0 ? 0 : active, within, ratio());
+        return;
+      }
+      jumpTo(target);
+    }
+
+    function update() {
+      raf = 0;
+      var progress = ratio();
+      bar.style.width = (progress * 100).toFixed(1) + '%';
+      if (!headings.length) return;
+      var offset = headerHeight();
+      if (jumpTarget >= 0) {
+        var heading = headings[jumpTarget];
+        var landed = !heading || heading.getBoundingClientRect().top <= anchorOffset(offset) + 2 ||
+          window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+        if (!landed && now() < jumpUntil) {
+          applyState(jumpTarget, 0, progress);
+          return;
+        }
+        jumpTarget = -1;
+      }
+      var state = chapterState(offset, progress);
+      active = state.index;
+      within = state.part;
+      applyState(active, within, progress);
+    }
+
+    function schedule() {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    }
+
+    function refreshLayout() {
+      var offset = setMetrics();
+      buildTicks(offset);
+      var progress = ratio();
+      if (headings.length) {
+        var state = jumpTarget >= 0 ? { index: jumpTarget, part: 0 } : chapterState(offset, progress);
+        active = state.index;
+        within = state.part;
+        applyState(active, within, progress);
+      }
+    }
+
+    window.addEventListener('scroll', schedule, { passive: true, signal: signal });
+    window.addEventListener('resize', refreshLayout, { signal: signal });
+    signal.addEventListener('abort', function () {
+      if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
+    });
+    document.addEventListener('astro:before-swap', function () { navAbort.abort(); }, { signal: signal });
+
+    if (scrubWrap && scrub && headings.length) {
+      scrubWrap.hidden = false;
+      buildScrubTicks();
+      scrub.addEventListener('pointerdown', function (event) {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        dragging = true;
+        dragPointer = event.pointerId;
+        scrub.classList.add('is-dragging');
+        if (scrub.setPointerCapture) {
+          try { scrub.setPointerCapture(event.pointerId); } catch (e) {}
+        }
+        previewScrub(indexFromPointer(event));
+        event.preventDefault();
+      }, { signal: signal });
+      scrub.addEventListener('pointermove', function (event) {
+        if (!dragging) return;
+        previewScrub(indexFromPointer(event));
+      }, { signal: signal });
+      scrub.addEventListener('pointerup', function (event) {
+        if (!dragging) return;
+        previewScrub(indexFromPointer(event));
+        endDrag(false);
+      }, { signal: signal });
+      scrub.addEventListener('pointercancel', function () {
+        if (dragging) endDrag(true);
+      }, { signal: signal });
+      scrub.addEventListener('keydown', function (event) {
+        var n = headings.length;
+        if (!n) return;
+        var current = jumpTarget >= 0 ? jumpTarget : active < 0 ? 0 : active;
+        var next = current;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = Math.min(n - 1, current + 1);
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = Math.max(0, current - 1);
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = n - 1;
+        else return;
+        event.preventDefault();
+        jumpTo(next);
+      }, { signal: signal });
+    }
+
+    var offset = setMetrics();
+    buildTicks(offset);
     update();
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        if (signal.aborted) return;
+        refreshLayout();
+      });
+    }
   })();
 </script>
 </LayoutWrapper>

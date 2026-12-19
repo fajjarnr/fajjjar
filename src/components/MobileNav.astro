@@ -9,6 +9,11 @@ interface Props {
 }
 
 const { links } = Astro.props;
+const currentPath = (Astro.url.pathname || '/').replace(/\/+$/, '') || '/';
+const isActive = (href: string) => {
+  const target = href.replace(/\/+$/, '') || '/';
+  return currentPath === target || currentPath.startsWith(target + '/');
+};
 ---
 
 <div id="mobile-nav-panel" class="hidden border-b-[3px] border-ink bg-paper dark:border-paper dark:bg-ink md:hidden">
@@ -16,7 +21,10 @@ const { links } = Astro.props;
     {links.map((link) => (
       <a
         href={link.href}
-        class="flex items-center min-h-[44px] border-2 border-ink bg-white px-3 py-2 text-sm font-display font-bold uppercase text-ink shadow-brutal-sm transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:bg-yellow hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper dark:hover:bg-yellow dark:hover:text-ink"
+        data-nav-link={link.href}
+        data-active={isActive(link.href) ? 'true' : undefined}
+        aria-current={isActive(link.href) ? 'page' : undefined}
+        class="nav-link flex min-h-[44px] items-center border-2 border-ink bg-white px-3 py-2 text-sm font-display font-bold uppercase text-ink shadow-brutal-sm transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:bg-yellow hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper dark:hover:bg-yellow dark:hover:text-ink"
       >
         {link.title}
       </a>

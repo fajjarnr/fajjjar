@@ -4,7 +4,7 @@ date: '2026-12-14'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
 summary: 'Token ServiceAccount milik Pod lain bisa dibaca dari direktori kubelet, lalu dipakai untuk masuk ke namespace lain. Tanpa privileged, tanpa escape kernel, dan dengan cara mencabut token yang pasti.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 draft: false
 series: 'Kubernetes Red Teaming'
 seriesPart: 5

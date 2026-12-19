@@ -65,7 +65,7 @@ const posts = await getCollection('blog', ({ data }) => !data.draft);
     </div>
   </section>
 
-  <script is:inline>
+  <script is:inline data-astro-rerun>
     (function () {
       var path = document.getElementById('fault-path');
       if (path) path.textContent = window.location.pathname;

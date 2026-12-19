@@ -1,0 +1,75 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { slugTag } from '../utils/blog';
+
+interface Props {
+  name: string;
+  posts: CollectionEntry<'blog'>[];
+  currentSlug: string;
+}
+
+const { name, posts, currentSlug } = Astro.props;
+const slug = slugTag(name);
+const pad = (n: number) => String(n).padStart(2, '0');
+const currentIndex = Math.max(0, posts.findIndex((post) => post.slug === currentSlug));
+---
+
+<div
+  class="mt-8 border-2 border-ink bg-paper-muted px-4 py-3 shadow-brutal-sm dark:border-paper dark:bg-ink"
+  data-series-rail
+  data-series-slug={slug}
+  data-series-current={currentSlug}
+>
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span class="border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-cyan dark:text-ink">
+      Series
+    </span>
+    <a
+      href={`/series/${slug}/`}
+      class="font-display text-sm font-black uppercase tracking-tight text-ink underline decoration-2 underline-offset-4 hover:decoration-4 dark:text-paper"
+    >
+      {name}
+    </a>
+    <span class="ml-auto font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+      Part {pad(currentIndex + 1)} / {pad(posts.length)}
+    </span>
+  </div>
+
+  <ol class="mt-3 flex !list-none items-center gap-1 overflow-x-auto pb-1 !pl-0" aria-label={`${name} parts`}>
+    {posts.map((post, i) => {
+      const isCurrent = post.slug === currentSlug;
+      return (
+        <li class:list={['flex items-center !pl-0', i > 0 ? 'flex-1 min-w-0' : 'flex-none']}>
+          {i > 0 && <span class="h-0.5 min-w-[4px] flex-1 bg-ink dark:bg-paper" aria-hidden="true" />}
+          <a
+            href={`/blog/${post.slug}/`}
+            class="series-rail-node inline-flex min-h-[44px] min-w-[44px] flex-none items-center justify-center border-2 border-ink bg-white px-1 font-mono text-xs font-bold text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+            aria-label={`Part ${pad(i + 1)}: ${post.data.title}${isCurrent ? ' (current)' : ''}`}
+            aria-current={isCurrent ? 'page' : undefined}
+          >
+            {pad(post.data.seriesPart ?? i + 1)}
+          </a>
+        </li>
+      );
+    })}
+  </ol>
+</div>
+
+<script is:inline data-astro-rerun>
+  (function () {
+    var rail = document.querySelector('[data-series-rail]');
+    if (!rail) return;
+    var slug = rail.getAttribute('data-series-slug');
+    var current = rail.getAttribute('data-series-current');
+    if (!slug || !current) return;
+    try {
+      var key = 'series-read:' + slug;
+      var stored = JSON.parse(localStorage.getItem(key) || '[]');
+      var read = Array.isArray(stored) ? stored : [];
+      if (read.indexOf(current) === -1) {
+        read.push(current);
+        localStorage.setItem(key, JSON.stringify(read));
+      }
+    } catch (e) {}
+  })();
+</script>

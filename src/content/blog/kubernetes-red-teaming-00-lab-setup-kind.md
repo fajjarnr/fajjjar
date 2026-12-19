@@ -4,7 +4,7 @@ date: '2026-12-14'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
 summary: 'Sebelum membahas token, capabilities, atau escape, siapkan tempat berlatih yang boleh rusak: cluster kind dua node, satu Pod sengaja rentan, dan satu perintah reset. Jalur setupnya untuk Windows, Linux, dan macOS.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 draft: false
 series: 'Kubernetes Red Teaming'
 seriesPart: 0

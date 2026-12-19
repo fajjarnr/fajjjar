@@ -4,7 +4,7 @@ date: '2026-12-10'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
 summary: 'Dua flag di Pod foothold Bagian 0: hostPID membuka namespace host lewat nsenter, privileged membuka device host lewat mount. Cara kerjanya, kenapa bisa gagal, dan apa yang didapat setelahnya.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 draft: false
 series: 'Kubernetes Red Teaming'
 seriesPart: 2

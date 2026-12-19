@@ -4,7 +4,7 @@ date: '2025-04-02'
 tags: ['code', 'guide']
 summary: 'A showcase of the languages the highlighter supports, from JavaScript to Rust.'
 authors: ['default']
-layout: PostBanner
+postLayout: PostBanner
 ---
 
 Code blocks are highlighted at build time with `rehype-prism-plus`, so the

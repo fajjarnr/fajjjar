@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
 import { siteMetadata } from '../data/siteMetadata';
 import Header from './Header.astro';
 import Footer from './Footer.astro';
@@ -41,7 +42,7 @@ const fullImage = new URL(image, siteUrl).href;
 ---
 
 <!doctype html>
-<html lang={siteMetadata.language} class="scroll-smooth">
+<html lang={siteMetadata.language}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -85,19 +86,45 @@ const fullImage = new URL(image, siteUrl).href;
 
     <link rel="alternate" type="application/rss+xml" title={siteMetadata.title} href="/rss.xml" />
 
+    <!-- Page navigation morphs through the View Transitions API; browsers
+         without it get a normal full navigation (fallback="none"). -->
+    <ClientRouter fallback="none" />
+
     <Analytics />
 
 <meta name="color-scheme" content="light dark" />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <!-- Theme init -->
+    <!-- Theme init. Re-applied after each client-side swap, because Astro
+         replaces the root element's attributes from the incoming document. -->
 <script is:inline>
   (function() {
-    var theme = localStorage.getItem('theme') || 'system';
-    var scheme = theme === 'dark' || theme === 'light' ? theme : 'light dark';
-    document.querySelector('meta[name="color-scheme"]').content = scheme;
-    if (scheme === 'dark' || (scheme === 'light dark' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      document.documentElement.classList.add('dark');
+    function applyTheme() {
+      var theme = 'system';
+      try {
+        theme = localStorage.getItem('theme') || 'system';
+      } catch (e) {}
+      var scheme = theme === 'dark' || theme === 'light' ? theme : 'light dark';
+      var meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.content = scheme;
+      var isDark = scheme === 'dark' || (scheme === 'light dark' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', isDark);
     }
+
+    applyTheme();
+    document.addEventListener('astro:after-swap', applyTheme);
+  })();
+</script>
+<script is:inline>
+  // Move focus to the new page's content after a client-side navigation, so
+  // keyboard and screen-reader users land in the new context rather than on
+  // a control that no longer exists (or a persisted header link).
+  (function() {
+    document.addEventListener('astro:after-swap', function() {
+      var main = document.getElementById('main');
+      if (!main) return;
+      main.setAttribute('tabindex', '-1');
+      main.focus({ preventScroll: true });
+    });
   })();
 </script>
   </head>

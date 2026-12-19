@@ -7,6 +7,7 @@ import SectionContainer from '../../components/SectionContainer.astro';
 const projects = await getCollection('projects');
 
 const accentCycle = ['bg-yellow', 'bg-pink', 'bg-cyan', 'bg-green', 'bg-red'];
+const targetOf = (link: string) => link.replace(/^https?:\/\//, '').replace(/\/+$/, '');
 ---
 
 <LayoutWrapper title="Projects and tools I have built" description="Things I have built for platform engineering and infrastructure work, from Astro sites to Kubernetes tooling." url="/projects/">
@@ -20,43 +21,59 @@ const accentCycle = ['bg-yellow', 'bg-pink', 'bg-cyan', 'bg-green', 'bg-red'];
     )}
 
     <ul class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-      {projects.map((project, i) => (
-        <li
-          class="group border-2 border-ink bg-white p-6 shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink"
-        >
-          <div class="flex items-start justify-between gap-4">
-            <div class="min-w-0">
-              <h2 class="font-display text-xl font-black uppercase tracking-tight text-ink dark:text-paper">
+      {projects.map((project, i) => {
+        const accent = accentCycle[i % accentCycle.length];
+        const target = targetOf(project.data.link);
+        return (
+          <li class="group border-2 border-ink bg-white shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink">
+            <article class="flex h-full flex-col">
+              <header class="flex items-center gap-2 border-b-2 border-ink px-4 py-2.5 dark:border-paper">
+                <span class={`shrink-0 border-2 border-ink px-2 py-0.5 font-mono text-xs font-black uppercase text-ink dark:border-paper ${accent}`}>
+                  P-{String(i + 1).padStart(2, '0')}
+                </span>
+                <span class="min-w-0 truncate font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70" title={target}>
+                  Target · {target}
+                </span>
+              </header>
+
+              <div class="flex-1 p-5">
+                <h2 class="font-display text-xl font-black uppercase tracking-tight text-ink dark:text-paper">
+                  <a
+                    href={project.data.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="underline-offset-4 hover:underline decoration-2"
+                  >
+                    {project.data.title}
+                  </a>
+                </h2>
+                <p class="mt-2 text-sm leading-relaxed text-ink/70 dark:text-paper/70">
+                  {project.data.description}
+                </p>
+              </div>
+
+              <footer class="flex items-center justify-between gap-3 border-t-2 border-ink px-4 py-3 dark:border-paper">
+                <span class="patch-ports" aria-hidden="true">
+                  {[0, 1, 2, 3].map((port) => (
+                    <span class={`patch-port border-2 border-ink dark:border-paper ${port === i % 4 ? accent : 'bg-paper dark:bg-ink'}`}></span>
+                  ))}
+                </span>
                 <a
                   href={project.data.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="hover:underline decoration-2 underline-offset-4"
+                  class="inline-flex min-h-[44px] items-center gap-2 border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:bg-yellow hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper dark:hover:bg-yellow dark:hover:text-ink"
                 >
-                  {project.data.title}
+                  Open project
+                  <svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8" stroke-linecap="square" />
+                  </svg>
                 </a>
-              </h2>
-              <p class="mt-2 text-sm leading-relaxed text-ink/70 dark:text-paper/70">
-                {project.data.description}
-              </p>
-            </div>
-            <span class={`shrink-0 border-2 border-ink px-2 py-1 font-mono text-xs font-black uppercase dark:border-paper ${accentCycle[i % accentCycle.length]}`}>
-              {String(i + 1).padStart(2, '0')}
-            </span>
-          </div>
-
-          <div class="mt-4 flex items-center gap-2">
-            <a
-              href={project.data.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 border-2 border-ink bg-white px-3 py-1 font-mono text-xs font-bold uppercase text-ink transition-all hover:bg-yellow dark:border-paper dark:bg-ink dark:text-paper"
-            >
-              View →
-            </a>
-          </div>
-        </li>
-      ))}
+              </footer>
+            </article>
+          </li>
+        );
+      })}
     </ul>
   </SectionContainer>
 </LayoutWrapper>

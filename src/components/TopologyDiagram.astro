@@ -6,23 +6,39 @@
 //
 // The three clusters share one frame: the frame is a container, not a signal,
 // so only the status chip carries state. The red chip is the whole difference.
+//
+// When interactive, the schematic is also a working instrument: pick a target,
+// run Reconcile once to heal the fault, or Inject fault to replay. The OG card
+// renders the same component with interactive={false} so the still stays still.
+interface Props {
+  interactive?: boolean;
+}
+const { interactive = true } = Astro.props;
+
 const clusters = [
-  { id: 'cluster-a', x: 10, state: 'Nominal', fill: '#22F06B' },
-  { id: 'cluster-b', x: 190, state: 'Nominal', fill: '#22F06B' },
-  { id: 'cluster-c', x: 370, state: 'Fault', fill: '#FF4B3E' },
+  { id: 'cluster-a', x: 10, state: 'Nominal', value: 'nominal', fill: '#22F06B' },
+  { id: 'cluster-b', x: 190, state: 'Nominal', value: 'nominal', fill: '#22F06B' },
+  { id: 'cluster-c', x: 370, state: 'Fault', value: 'fault', fill: '#FF4B3E' },
 ];
+const initialTarget = 'cluster-c';
 ---
 
-<div class="readout readout--info">
+<div class="readout readout--info" data-topo>
   <div class="readout-head">
     <span class="readout-tag">Topology</span>
-    <span class="ml-auto truncate">Multi-cluster</span>
+    {
+      interactive ? (
+        <span class="ml-auto truncate" data-topo-status>2 of 3 nominal</span>
+      ) : (
+        <span class="ml-auto truncate">Multi-cluster</span>
+      )
+    }
   </div>
 
   <div class="p-3">
     <svg viewBox="0 0 520 392" class="h-auto w-full" role="img" aria-labelledby="topo-title topo-desc">
       <title id="topo-title">Multi-cluster control plane schematic</title>
-      <desc id="topo-desc">
+      <desc id="topo-desc" data-topo-desc>
         One control plane syncing policy down to three clusters. Two clusters report nominal state
         and one reports a fault, while the sync loop keeps running.
       </desc>
@@ -42,7 +58,7 @@ const clusters = [
         <rect x="436" y="196" width="8" height="8" />
       </g>
 
-      <!-- Sync pulse: the one authored moment. The centre pulse leaves the
+      <!-- Sync pulse: the one authored loop. The centre pulse leaves the
            control plane; the two outer pulses leave the bus, so every pulse
            travels a wire that actually exists and stops at the cluster frame.
            The 1.35s boot offset is on each rect: animation-delay on a parent
@@ -53,12 +69,28 @@ const clusters = [
         <rect x="435" y="200" width="10" height="10" style="--dist: 96px; animation-delay: 1.8s" />
       </g>
 
-      <!-- Cluster frames land after the wires reach them -->
+      <!-- Reconcile command: hidden until the visitor launches it, then it
+           runs the same wires the sync pulse uses, from the control plane to
+           the target cluster, once. -->
+      <rect class="topo-command" data-topo-command x="254" y="92" width="12" height="12" aria-hidden="true" />
+
+      <!-- Cluster frames land after the wires reach them. The selected target
+           carries a heavier ink rule; the frames stay ink-on-paper so only
+           the status chip carries state. -->
       {
         clusters.map((cluster, i) => (
           <g class="topo-node-land" style={`animation-delay: ${0.72 + i * 0.09}s`}>
             <rect class="topo-shadow" x={cluster.x + 5} y="305" width="140" height="76" />
-            <rect class="topo-node" x={cluster.x} y="300" width="140" height="76" stroke-width="2" />
+            <rect
+              class="topo-node"
+              data-topo-node={cluster.id}
+              data-selected={interactive ? String(cluster.id === initialTarget) : undefined}
+              x={cluster.x}
+              y="300"
+              width="140"
+              height="76"
+              stroke-width="2"
+            />
           </g>
         ))
       }
@@ -84,52 +116,310 @@ const clusters = [
             <text class="topo-text" x={cluster.x + 70} y="328" text-anchor="middle" font-size="12">
               {cluster.id}
             </text>
-            <rect
-              x={cluster.x + 31}
-              y="340"
-              width="78"
-              height="24"
-              fill={cluster.fill}
-              stroke="#111111"
-              stroke-width="2"
-            />
-            <text class="topo-text topo-text--ink" x={cluster.x + 70} y="356" text-anchor="middle" font-size="10">
-              {cluster.state}
-            </text>
+            <g class="topo-chip" data-topo-chip={cluster.id}>
+              <rect
+                x={cluster.x + 24}
+                y="340"
+                width="92"
+                height="24"
+                fill={cluster.fill}
+                stroke="#111111"
+                stroke-width="2"
+              />
+              <text class="topo-text topo-text--ink" x={cluster.x + 70} y="356" text-anchor="middle" font-size="10">
+                {cluster.state}
+              </text>
+            </g>
           </g>
         ))
       }
     </svg>
   </div>
+
+  {
+    interactive && (
+      <>
+        <div class="sr-only" role="status" data-topo-live></div>
+        <div class="hidden flex-col gap-2 border-t-2 border-ink p-3 dark:border-paper sm:flex-row sm:flex-wrap sm:items-center" data-topo-console>
+          <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2" role="group" aria-label="Target cluster">
+            <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+              Target
+            </span>
+            <div class="grid grid-cols-3 gap-2">
+              {clusters.map((cluster) => (
+                <button
+                  type="button"
+                  class="topo-target inline-flex min-h-[44px] w-full items-center justify-center border-2 border-ink bg-white px-1 font-mono text-xs font-bold text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper sm:px-1.5"
+                  data-topo-target={cluster.id}
+                  aria-pressed={cluster.id === initialTarget ? 'true' : 'false'}
+                  aria-label={`${cluster.id} — ${cluster.value}`}
+                >
+                  {cluster.id}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div class="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+            <button
+              type="button"
+              class="topo-loop inline-flex min-h-[44px] min-w-[44px] items-center justify-center border-2 border-ink bg-yellow p-2 text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-yellow dark:text-ink"
+              data-topo-loop
+              aria-label="Pause sync pulse"
+            >
+              <svg data-loop-pause class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5v14M15 5v14" />
+              </svg>
+              <svg data-loop-play class="hidden h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 5l12 7-12 7z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="topo-action inline-flex min-h-[44px] flex-1 items-center justify-center border-2 border-ink px-3 font-display text-sm font-black uppercase tracking-tight text-ink shadow-brutal-sm transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper sm:flex-none"
+              data-topo-action
+              data-mode="reconcile"
+            >
+              Reconcile
+            </button>
+          </div>
+        </div>
+      </>
+    )
+  }
 </div>
 
-<script is:inline>
-  // A decorative loop that keeps running after it leaves the viewport is pure
-  // cost. Pause the pulse when the schematic is offscreen, and when the tab is
-  // hidden. The boot sequence is finite and is left alone.
+<script is:inline data-astro-rerun>
   (function () {
-    var group = document.querySelector('.topo-pulse');
-    var svg = group && group.ownerSVGElement;
+    var root = document.querySelector('[data-topo]');
+    if (!root) return;
+    var svg = root.querySelector('svg');
     if (!svg) return;
 
-    var pulses = Array.prototype.slice.call(svg.querySelectorAll('.topo-pulse rect'));
-    var paused = false;
+    if (window.__topoAbort) window.__topoAbort.abort();
+    var navAbort = new AbortController();
+    window.__topoAbort = navAbort;
+    var signal = navAbort.signal;
+    var observer = null;
+    var flight = null;
 
-    function setPaused(next) {
-      if (next === paused) return;
-      paused = next;
-      var state = next ? 'paused' : 'running';
+    document.addEventListener('astro:before-swap', function () {
+      navAbort.abort();
+    }, { signal: signal });
+
+    var pulses = Array.prototype.slice.call(svg.querySelectorAll('.topo-pulse rect'));
+    var action = root.querySelector('[data-topo-action]');
+    var interactive = Boolean(action);
+    var busy = false;
+    var offscreen = false;
+    var loopPaused = false;
+
+    // A decorative loop that keeps running after it leaves the viewport is pure
+    // cost. Pause the sync pulse when the schematic is offscreen, the tab is
+    // hidden, the visitor pauses it, or the instrument runs its one-shot
+    // reconcile.
+    function syncLoopState() {
+      var state = busy || loopPaused || offscreen || document.hidden ? 'paused' : 'running';
       for (var i = 0; i < pulses.length; i++) pulses[i].style.animationPlayState = state;
     }
 
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        setPaused(!entries[0].isIntersecting);
-      }, { threshold: 0 }).observe(svg);
+      observer = new IntersectionObserver(function (entries) {
+        offscreen = !entries[0].isIntersecting;
+        syncLoopState();
+      }, { threshold: 0 });
+      observer.observe(svg);
     }
 
-    document.addEventListener('visibilitychange', function () {
-      setPaused(document.hidden);
+    signal.addEventListener('abort', function () {
+      if (observer) observer.disconnect();
+      if (flight) flight.cancel();
     });
+
+    document.addEventListener('visibilitychange', syncLoopState, { signal: signal });
+
+    if (!interactive) return;
+
+    var targets = Array.prototype.slice.call(root.querySelectorAll('[data-topo-target]'));
+    var statusEl = root.querySelector('[data-topo-status]');
+    var liveEl = root.querySelector('[data-topo-live]');
+    var descEl = root.querySelector('[data-topo-desc]');
+    var command = root.querySelector('[data-topo-command]');
+    var consoleEl = root.querySelector('[data-topo-console]');
+    var loopToggle = root.querySelector('[data-topo-loop]');
+    var loopPauseIcon = root.querySelector('[data-loop-pause]');
+    var loopPlayIcon = root.querySelector('[data-loop-play]');
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Without JavaScript the schematic stays a static instrument rather than
+    // showing controls that cannot act, and the idle pulse stays hidden.
+    if (consoleEl) {
+      consoleEl.classList.remove('hidden');
+      consoleEl.classList.add('flex');
+    }
+    root.classList.add('topo-loop-on');
+
+    function renderLoop() {
+      root.classList.toggle('topo-loop-paused', loopPaused);
+      if (!loopToggle) return;
+      loopToggle.setAttribute('aria-label', loopPaused ? 'Play sync pulse' : 'Pause sync pulse');
+      if (loopPauseIcon) loopPauseIcon.classList.toggle('hidden', loopPaused);
+      if (loopPlayIcon) loopPlayIcon.classList.toggle('hidden', !loopPaused);
+    }
+
+    if (loopToggle) {
+      loopToggle.addEventListener('click', function () {
+        loopPaused = !loopPaused;
+        renderLoop();
+        syncLoopState();
+        announce(loopPaused ? 'Sync pulse paused.' : 'Sync pulse resumed.');
+      });
+    }
+
+    var FILL = { nominal: '#22F06B', fault: '#FF4B3E', reconciling: '#FFE500' };
+    var LABEL = { nominal: 'NOMINAL', fault: 'FAULT', reconciling: 'RECONCILING' };
+    var states = { 'cluster-a': 'nominal', 'cluster-b': 'nominal', 'cluster-c': 'fault' };
+    var selected = 'cluster-c';
+
+    function byAttr(attr, id) {
+      return root.querySelector('[' + attr + '="' + id + '"]');
+    }
+
+    function counts() {
+      var result = { nominal: 0, fault: 0, reconciling: 0 };
+      for (var id in states) {
+        if (Object.prototype.hasOwnProperty.call(states, id)) result[states[id]]++;
+      }
+      return result;
+    }
+
+    function paintChip(id, pop) {
+      var group = byAttr('data-topo-chip', id);
+      if (!group) return;
+      var rect = group.querySelector('rect');
+      var text = group.querySelector('text');
+      if (rect) rect.setAttribute('fill', FILL[states[id]]);
+      if (text) text.textContent = LABEL[states[id]];
+      if (pop && !reduced.matches && typeof group.animate === 'function') {
+        group.animate(
+          [{ transform: 'scale(0.86)' }, { transform: 'scale(1)' }],
+          { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+        );
+      }
+    }
+
+    function render() {
+      var c = counts();
+      var hasFault = c.fault > 0;
+      var allNominal = c.nominal === 3;
+      root.classList.toggle('topo-busy', busy);
+
+      for (var i = 0; i < targets.length; i++) {
+        var btn = targets[i];
+        var id = btn.getAttribute('data-topo-target');
+        var isSelected = id === selected;
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        btn.setAttribute('aria-label', id + ' \u2014 ' + LABEL[states[id]].toLowerCase());
+        btn.setAttribute('aria-disabled', busy ? 'true' : 'false');
+        var node = byAttr('data-topo-node', id);
+        if (node) node.setAttribute('data-selected', isSelected ? 'true' : 'false');
+      }
+
+      if (statusEl) {
+        statusEl.textContent = busy ? 'reconciling' : c.nominal + ' of 3 nominal';
+      }
+
+      if (action) {
+        action.setAttribute('data-mode', allNominal ? 'reset' : 'reconcile');
+        action.textContent = allNominal ? 'Inject fault' : 'Reconcile';
+        var locked = busy || (!allNominal && states[selected] !== 'fault');
+        action.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      }
+
+      if (descEl) {
+        descEl.textContent = busy
+          ? 'One control plane syncing policy down to three clusters. ' + selected + ' is reconciling while two clusters report nominal state.'
+          : hasFault
+            ? 'One control plane syncing policy down to three clusters. Two clusters report nominal state and one reports a fault, while the sync loop keeps running.'
+            : 'One control plane syncing policy down to three clusters. All three clusters report nominal state.';
+      }
+    }
+
+    function announce(message) {
+      if (!liveEl) return;
+      liveEl.textContent = '';
+      window.setTimeout(function () {
+        liveEl.textContent = message;
+      }, 40);
+    }
+
+    function settleReconcile(id) {
+      states[id] = 'nominal';
+      busy = false;
+      paintChip(id, true);
+      render();
+      syncLoopState();
+      announce('All three clusters report nominal state.');
+    }
+
+    function reconcile() {
+      if (busy || states[selected] !== 'fault') return;
+      var id = selected;
+      busy = true;
+      states[id] = 'reconciling';
+      paintChip(id, true);
+      render();
+      syncLoopState();
+      announce('Reconciling ' + id + '.');
+
+      if (reduced.matches || !command || typeof command.animate !== 'function') {
+        settleReconcile(id);
+        return;
+      }
+
+      // Same route as the sync pulse, one-way: control plane -> bus -> target.
+      // 12px square with a 12px start, matching the schematic's flat geometry.
+      command.classList.add('is-flying');
+      flight = command.animate(
+        [
+          { transform: 'translate(0px, 0px)' },
+          { transform: 'translate(0px, 102px)', offset: 0.267 },
+          { transform: 'translate(180px, 102px)', offset: 0.738 },
+          { transform: 'translate(180px, 202px)' },
+        ],
+        { duration: 1000, easing: 'linear' }
+      );
+      flight.onfinish = function () {
+        flight = null;
+        if (signal.aborted) return;
+        command.classList.remove('is-flying');
+        settleReconcile(id);
+      };
+    }
+
+    function injectFault() {
+      if (busy) return;
+      states['cluster-c'] = 'fault';
+      selected = 'cluster-c';
+      paintChip('cluster-c', true);
+      render();
+      announce('cluster-c reports a fault.');
+    }
+
+    for (var j = 0; j < targets.length; j++) {
+      targets[j].addEventListener('click', function () {
+        if (busy) return;
+        selected = this.getAttribute('data-topo-target');
+        render();
+      });
+    }
+
+    action.addEventListener('click', function () {
+      if (busy) return;
+      if (states[selected] === 'fault') reconcile();
+      else if (counts().fault === 0) injectFault();
+    });
+
+    renderLoop();
+    render();
   })();
 </script>

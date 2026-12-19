@@ -5,166 +5,751 @@ import { siteMetadata } from '../data/siteMetadata';
 <button
   id="search-trigger"
   type="button"
-  aria-label="Search"
+  aria-label="Search and commands"
+  aria-haspopup="dialog"
+  aria-keyshortcuts="Meta+K Control+K"
   class="flex items-center justify-center min-h-[44px] min-w-[44px] border-2 border-ink bg-yellow p-2 text-ink shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-yellow dark:text-ink"
 >
-  <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
   </svg>
 </button>
 
-<!-- Search Modal -->
-<div id="search-modal" role="dialog" aria-modal="true" aria-label="Search posts" class="fixed inset-0 z-50 hidden">
-  <div id="search-backdrop" class="absolute inset-0 bg-black/70"></div>
-  <div class="relative mx-auto mt-20 max-w-lg px-4">
-    <div class="border-2 border-ink bg-white shadow-brutal-lg dark:border-paper dark:bg-ink">
-      <div class="flex items-center gap-2 border-b-2 border-ink px-4 py-3 dark:border-paper">
-        <svg class="h-5 w-5 text-ink dark:text-paper" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <label for="search-input" class="sr-only">Search posts</label>
-        <input
-          id="search-input"
-          type="text"
-          placeholder="Search posts..."
-          autocomplete="off"
-          class="flex-1 bg-transparent text-sm font-bold text-ink outline-none placeholder:font-normal placeholder:text-ink/50 focus:ring-0 dark:text-paper dark:placeholder:text-paper/50"
-        />
-        <button
-          id="search-close"
-          type="button"
-          aria-label="Close search"
-          class="border-2 border-ink bg-pink p-1 text-ink transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:bg-pink dark:border-paper dark:text-ink"
-        >
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-      <div id="search-status" role="status" class="readout readout--info readout--flush">
-        <div class="readout-head">
-          <span class="readout-tag">Index</span>
-          <span id="search-status-text" class="flex-1">Ready</span>
-        </div>
-      </div>
-      <div id="search-results" class="max-h-80 overflow-y-auto p-2"></div>
+<!-- Command console. Native modal dialog: the browser owns the top layer,
+     focus containment, Esc and focus return; the script owns the unified
+     index (posts, series, tags, pages, actions), ranking, keyboard navigation
+     and the shared-element morph from the trigger. -->
+<dialog
+  id="search-dialog"
+  class="search-dialog border-2 border-ink bg-white text-ink shadow-brutal-lg dark:border-paper dark:bg-ink dark:text-paper"
+  aria-label="Search and commands"
+>
+  <div class="flex items-center gap-2 border-b-2 border-ink px-4 py-2 dark:border-paper">
+    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+    </svg>
+    <label for="search-input" class="sr-only">Search posts, tags, or run a command</label>
+    <input
+      id="search-input"
+      type="text"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="search-results"
+      aria-autocomplete="list"
+      placeholder="Search posts, tags, or run a command..."
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="search"
+      autofocus
+      class="min-w-0 flex-1 bg-transparent py-2 text-base font-bold text-ink outline-none placeholder:font-normal placeholder:text-ink/50 focus:ring-0 dark:text-paper dark:placeholder:text-paper/50"
+    />
+    <button
+      id="search-close"
+      type="button"
+      aria-label="Close search"
+      class="flex min-h-[44px] min-w-[44px] items-center justify-center border-2 border-ink bg-yellow p-2 text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-yellow dark:text-ink"
+    >
+      <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  </div>
+
+  <div id="search-status" class="readout readout--info readout--flush">
+    <div class="readout-head">
+      <span class="readout-tag">Index</span>
+      <span id="search-status-text" class="ml-auto truncate">Ready</span>
     </div>
   </div>
-</div>
 
+  <div id="search-results" role="listbox" aria-label="Search results" class="grid gap-2 overflow-y-auto p-2"></div>
+  <div id="search-empty" class="search-empty hidden"></div>
+
+  <div class="search-hints hidden items-center gap-x-4 gap-y-1 border-t-2 border-ink px-4 py-2 font-mono text-xs font-bold uppercase text-ink/70 dark:border-paper dark:text-paper/70 sm:flex" aria-hidden="true">
+    <span><kbd class="search-kbd">&uarr;</kbd><kbd class="search-kbd">&darr;</kbd> Navigate</span>
+    <span><kbd class="search-kbd">Enter</kbd> Open</span>
+    <span><kbd class="search-kbd">Esc</kbd> Close</span>
+  </div>
+
+  <!-- Debounced announcement for screen readers; the visible readout updates
+       every keystroke, which would be noisy live. -->
+  <div id="search-live" class="sr-only" role="status"></div>
+</dialog>
 
 <script is:inline>
-  (function() {
+  (function () {
     var trigger = document.getElementById('search-trigger');
-    var modal = document.getElementById('search-modal');
-    var backdrop = document.getElementById('search-backdrop');
-    var closeBtn = document.getElementById('search-close');
+    var dialog = document.getElementById('search-dialog');
+    if (!trigger || !dialog || typeof dialog.showModal !== 'function') return;
+
     var input = document.getElementById('search-input');
+    var closeBtn = document.getElementById('search-close');
     var results = document.getElementById('search-results');
+    var empty = document.getElementById('search-empty');
     var status = document.getElementById('search-status');
     var statusTag = status ? status.querySelector('.readout-tag') : null;
     var statusText = document.getElementById('search-status-text');
-    var searchIndex = [];
+    var live = document.getElementById('search-live');
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var canVT = typeof document.startViewTransition === 'function';
 
-    function setStatus(tag, text, fault) {
-      if (!status) return;
-      if (statusText) statusText.textContent = text;
-      if (statusTag) statusTag.textContent = tag;
-      status.classList.toggle('readout--fault', Boolean(fault));
-    }
-
-    async function loadSearchIndex() {
-      setStatus('Index', 'Loading index\u2026', false);
-      try {
-        var res = await fetch('/search.json');
-        searchIndex = await res.json();
-        setStatus('Index', searchIndex.length + ' docs indexed', false);
-      } catch (e) {
-        searchIndex = [];
-        setStatus('Fault', 'Index unavailable', true);
-      }
-    }
-
-    function fuzzySearch(query) {
-      if (!query.trim()) return [];
-      var q = query.toLowerCase();
-      return searchIndex.filter(function(item) {
-        var title = (item.title || '').toLowerCase();
-        var summary = (item.summary || '').toLowerCase();
-        var tags = (item.tags || []).join(' ').toLowerCase();
-        return title.includes(q) || summary.includes(q) || tags.includes(q);
-      }).slice(0, 10);
-    }
-
-
-    function renderResults(items) {
-      if (!results) return;
-      if (items.length === 0) {
-        results.innerHTML =
-          '<div class="readout readout--fault">' +
-          '<div class="readout-head"><span class="readout-tag">No signal</span></div>' +
-          '<div class="readout-body">' +
-          '<p>No document matches this query.</p>' +
-          '<p class="mt-1 text-ink/70 dark:text-paper/70">Check the spelling, or try a tag name.</p>' +
-          '</div></div>';
-        return;
-      }
-      results.innerHTML = items.map(function(item) {
-        return '<a href="' + (item.url || '#') + '" class="block border-2 border-ink bg-white px-3 py-2 shadow-brutal-sm transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:bg-yellow hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper dark:hover:bg-yellow dark:hover:text-ink">' +
-          '<p class="text-sm font-bold uppercase text-ink dark:text-paper">' + (item.title || '') + '</p>' +
-          (item.summary ? '<p class="mt-0.5 text-xs font-normal text-ink/70 dark:text-paper/70">' + item.summary.slice(0, 100) + '...</p>' : '') +
-          '</a>';
-      }).join('');
-    }
-
-    function openModal() {
-      if (!modal) return;
-      modal.classList.remove('hidden');
-      input?.focus();
-      loadSearchIndex().then(function() {
-        if (input && input.value.trim()) input.dispatchEvent(new Event('input'));
+    if (canVT) {
+      document.documentElement.classList.add('search-has-vt');
+      // Astro replaces the root element's attributes on each navigation, so
+      // the class has to be restored before the new page is captured.
+      document.addEventListener('astro:after-swap', function () {
+        if (typeof document.startViewTransition === 'function') {
+          document.documentElement.classList.add('search-has-vt');
+        }
       });
     }
 
-    function closeModal() {
-      if (!modal) return;
-      modal.classList.add('hidden');
-      trigger?.focus();
+    var RECENT_KEY = 'palette-recent-v1';
+    var GROUP_ORDER = ['post', 'series', 'tag', 'page', 'action'];
+    var GROUP_LABEL = { post: 'Posts', series: 'Series', tag: 'Tags', page: 'Pages', action: 'Actions' };
+
+    var index = null;
+    var indexPromise = null;
+    var indexError = false;
+    var recent = [];
+    try {
+      var storedRecent = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      if (Array.isArray(storedRecent)) recent = storedRecent.slice(0, 5);
+    } catch (e) {}
+
+    var actions = [
+      {
+        type: 'action',
+        title: 'Toggle theme',
+        summary: 'Switch between light and dark',
+        tags: ['theme', 'dark', 'light', 'appearance'],
+        run: function () {
+          var toggle = document.getElementById('theme-toggle');
+          if (toggle) toggle.click();
+        },
+      },
+      {
+        type: 'action',
+        title: 'Copy link to this page',
+        summary: 'Put the current URL on the clipboard',
+        tags: ['copy', 'url', 'share', 'link'],
+        run: function () {
+          copyText(window.location.href, function (ok) {
+            if (ok) {
+              setStatus('Link', 'Copied to clipboard', false);
+              announce('Link copied to clipboard.');
+            } else {
+              setStatus('Fault', 'Copy failed', true);
+              announce('Copy failed.');
+            }
+          });
+        },
+      },
+      {
+        type: 'action',
+        title: 'Back to top',
+        summary: 'Scroll to the top of the page',
+        tags: ['top', 'scroll', 'up'],
+        close: true,
+        run: function () {
+          window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
+        },
+      },
+    ];
+
+    var options = [];
+    var active = -1;
+    var enterNext = false;
+    var enterTimer = 0;
+    var liveTimer = 0;
+    var composing = false;
+    var transitioning = false;
+    var pointerStartedOutside = false;
+
+    function setStatus(tag, text, fault) {
+      if (statusTag) statusTag.textContent = tag;
+      if (statusText) statusText.textContent = text;
+      if (status) status.classList.toggle('readout--fault', Boolean(fault));
     }
 
-    trigger?.addEventListener('click', openModal);
-    backdrop?.addEventListener('click', closeModal);
-    closeBtn?.addEventListener('click', closeModal);
+    function announce(message) {
+      if (!live) return;
+      window.clearTimeout(liveTimer);
+      liveTimer = window.setTimeout(function () {
+        live.textContent = message;
+      }, 250);
+    }
 
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape' && !modal?.classList.contains('hidden')) closeModal();
-    });
-
-    // Keep Tab inside the dialog while it is open.
-    modal?.addEventListener('keydown', function(e) {
-      if (e.key !== 'Tab') return;
-      var focusables = modal.querySelectorAll('input, button, a[href]');
-      if (!focusables.length) return;
-      var first = focusables[0];
-      var last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+    function copyText(text, done) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+        return;
       }
-    });
+      // Older browsers and non-secure origins have no async clipboard.
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      done(ok);
+    }
 
-    input?.addEventListener('input', function() {
-      var q = input?.value.trim() || '';
-      var hits = fuzzySearch(q);
-      if (q) {
-        setStatus('Query', hits.length + ' of ' + searchIndex.length + ' docs match', hits.length === 0);
+    function remember(item) {
+      if (!item || !item.url) return;
+      var entry = {
+        type: item.type,
+        title: item.title,
+        summary: item.summary || '',
+        tags: item.tags || [],
+        url: item.url,
+        date: item.date || '',
+        meta: item.meta || '',
+      };
+      recent = recent.filter(function (r) { return r.url !== entry.url; });
+      recent.unshift(entry);
+      recent = recent.slice(0, 5);
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch (e) {}
+    }
+
+    function termsFor(query) {
+      var seen = {};
+      var terms = [];
+      query.toLowerCase().split(/\s+/).forEach(function (term) {
+        if (term && !seen[term]) {
+          seen[term] = true;
+          terms.push(term);
+        }
+      });
+      return terms.sort(function (a, b) { return b.length - a.length; });
+    }
+
+    function escapeRegExp(value) {
+      return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function appendHighlighted(parent, text, terms) {
+      if (!terms.length || !text) {
+        parent.appendChild(document.createTextNode(text || ''));
+        return;
+      }
+      var re = new RegExp(terms.map(escapeRegExp).join('|'), 'gi');
+      var last = 0;
+      var match;
+      while ((match = re.exec(text)) !== null) {
+        if (!match[0].length) {
+          re.lastIndex++;
+          continue;
+        }
+        if (match.index > last) {
+          parent.appendChild(document.createTextNode(text.slice(last, match.index)));
+        }
+        var mark = document.createElement('mark');
+        mark.className = 'search-hit';
+        mark.textContent = match[0];
+        parent.appendChild(mark);
+        last = match.index + match[0].length;
+      }
+      if (last < text.length) {
+        parent.appendChild(document.createTextNode(text.slice(last)));
+      }
+    }
+
+    // Fuzzy fallback: the letters of the term appear in order in the title.
+    // Catches "k8s" style abbreviations and typos that skip characters.
+    function subsequence(haystack, needle) {
+      var hi = 0;
+      var ni = 0;
+      while (hi < haystack.length && ni < needle.length) {
+        if (haystack[hi] === needle[ni]) ni++;
+        hi++;
+      }
+      return ni === needle.length;
+    }
+
+    function rank(items, raw) {
+      var q = raw.toLowerCase();
+      var terms = termsFor(q);
+      if (!terms.length) return [];
+      var scored = [];
+      for (var i = 0; i < items.length; i++) {
+        var item = items[i];
+        var title = (item.title || '').toLowerCase();
+        var summary = (item.summary || '').toLowerCase();
+        var tags = (item.tags || []).join(' ').toLowerCase();
+        var total = 0;
+        var allHit = true;
+        for (var t = 0; t < terms.length; t++) {
+          var term = terms[t];
+          var inTitle = title.indexOf(term) !== -1;
+          var inTags = tags.indexOf(term) !== -1;
+          var inSummary = summary.indexOf(term) !== -1;
+          var fuzzy = !inTitle && subsequence(title, term);
+          if (!inTitle && !inTags && !inSummary && !fuzzy) {
+            allHit = false;
+            break;
+          }
+          if (inTitle) {
+            total += 100;
+            if (title.indexOf(term) === 0) total += 40;
+          }
+          if (fuzzy) total += 15;
+          if (inTags) total += 35;
+          if (inSummary) total += 8;
+        }
+        if (!allHit) continue;
+        if (title.indexOf(q) !== -1) total += 120;
+        if (tags.indexOf(q) !== -1) total += 45;
+        scored.push({ item: item, score: total, order: i });
+      }
+      scored.sort(function (a, b) {
+        return b.score - a.score || a.order - b.order;
+      });
+      return scored.map(function (entry) { return entry.item; });
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      var date = new Date(iso);
+      if (isNaN(date.getTime())) return '';
+      return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
+    }
+
+    function makeOption(item, id, terms) {
+      var isAction = item.type === 'action';
+      var option = document.createElement(isAction ? 'button' : 'a');
+      option.className = 'search-option';
+      option.id = id;
+      if (isAction) {
+        option.type = 'button';
       } else {
-        setStatus('Index', 'Ready', false);
+        option.href = item.url || '#';
       }
-      renderResults(hits);
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      option.tabIndex = -1;
+
+      var title = document.createElement('p');
+      title.className = 'search-option-title';
+      appendHighlighted(title, item.title || '', terms);
+      option.appendChild(title);
+
+      if (item.summary) {
+        var summary = document.createElement('p');
+        summary.className = 'search-option-summary';
+        appendHighlighted(summary, item.summary, terms);
+        option.appendChild(summary);
+      }
+
+      var meta = document.createElement('p');
+      meta.className = 'search-option-meta';
+      var bits = [];
+      if (item.type === 'post') {
+        var date = formatDate(item.date);
+        if (date) bits.push(date);
+        if (item.tags && item.tags.length) {
+          bits.push(item.tags.map(function (tag) { return '#' + tag; }).join(' '));
+        }
+      } else if (item.type === 'series') {
+        bits.push('Series');
+        if (item.meta) bits.push(item.meta);
+      } else if (item.type === 'tag') {
+        bits.push('Tag');
+        if (item.meta) bits.push(item.meta);
+      } else if (item.type === 'page') {
+        bits.push('Page');
+      } else {
+        bits.push('Action');
+      }
+      meta.textContent = bits.join(' \u00b7 ');
+      option.appendChild(meta);
+
+      option.addEventListener('click', function (event) {
+        if (isAction) {
+          event.preventDefault();
+          if (item.run) item.run();
+          if (item.close) closePalette();
+          return;
+        }
+        remember(item);
+      });
+
+      return option;
+    }
+
+    function showEmpty(title, note) {
+      if (!empty) return;
+      empty.textContent = '';
+      var head = document.createElement('p');
+      head.className = 'search-empty-title';
+      head.textContent = title;
+      empty.appendChild(head);
+      if (note) {
+        var sub = document.createElement('p');
+        sub.className = 'search-empty-note';
+        sub.textContent = note;
+        empty.appendChild(sub);
+      }
+      empty.classList.remove('hidden');
+    }
+
+    function setActive(next, shouldScroll) {
+      if (!options.length) {
+        active = -1;
+        if (input) input.removeAttribute('aria-activedescendant');
+        return;
+      }
+      if (next < 0) next = options.length - 1;
+      if (next >= options.length) next = 0;
+      active = next;
+      for (var i = 0; i < options.length; i++) {
+        options[i].setAttribute('aria-selected', i === active ? 'true' : 'false');
+      }
+      if (input) input.setAttribute('aria-activedescendant', options[active].id);
+      if (shouldScroll && options[active].scrollIntoView) {
+        options[active].scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function updateExpanded() {
+      if (!input) return;
+      input.setAttribute('aria-expanded', options.length ? 'true' : 'false');
+      if (active < 0 || !options[active]) input.removeAttribute('aria-activedescendant');
+    }
+
+    function indexSummary() {
+      var counts = { post: 0, series: 0, tag: 0, page: 0 };
+      for (var i = 0; i < index.length; i++) {
+        var type = index[i].type;
+        if (Object.prototype.hasOwnProperty.call(counts, type)) counts[type]++;
+      }
+      var bits = [];
+      if (counts.post) bits.push(counts.post + ' posts');
+      if (counts.series) bits.push(counts.series + ' series');
+      if (counts.tag) bits.push(counts.tag + ' tags');
+      return bits.join(' \u00b7 ');
+    }
+
+    function searchAll(raw) {
+      var matched = rank(index.concat(actions), raw);
+      var groups = [];
+      for (var g = 0; g < GROUP_ORDER.length; g++) {
+        var type = GROUP_ORDER[g];
+        var items = [];
+        for (var i = 0; i < matched.length; i++) {
+          if (matched[i].type === type) items.push(matched[i]);
+        }
+        if (items.length) groups.push({ label: GROUP_LABEL[type], items: items });
+      }
+      return { groups: groups, total: matched.length };
+    }
+
+    function render() {
+      var raw = input ? input.value.trim() : '';
+      var terms = raw ? termsFor(raw) : [];
+      options = [];
+      active = -1;
+      if (results) results.textContent = '';
+      if (empty) {
+        empty.textContent = '';
+        empty.classList.add('hidden');
+      }
+
+      if (indexError) {
+        setStatus('Fault', 'Index unavailable', true);
+        showEmpty('The search index is unavailable.', 'Close the palette and try again.');
+        updateExpanded();
+        announce('Search index unavailable.');
+        return;
+      }
+
+      if (!index) {
+        setStatus('Index', 'Loading index\u2026', false);
+        updateExpanded();
+        return;
+      }
+
+      var groups;
+      if (!raw) {
+        groups = [];
+        if (recent.length) groups.push({ label: 'Recent', items: recent });
+        groups.push({ label: 'Actions', items: actions });
+        setStatus('Index', indexSummary(), false);
+      } else {
+        var found = searchAll(raw);
+        groups = found.groups;
+        if (found.total) {
+          setStatus('Query', found.total + (found.total === 1 ? ' match' : ' matches'), false);
+          announce(found.total + (found.total === 1 ? ' match.' : ' matches.'));
+        } else {
+          setStatus('No signal', '0 matches', true);
+          showEmpty('No match for \u201c' + raw + '\u201d.', 'Try a shorter term, or search a tag name.');
+          announce('No matches.');
+        }
+      }
+
+      if (results) {
+        var fragment = document.createDocumentFragment();
+        var counter = 0;
+        for (var g = 0; g < groups.length; g++) {
+          var group = document.createElement('div');
+          group.className = 'search-group';
+          group.setAttribute('role', 'group');
+          group.setAttribute('aria-label', groups[g].label);
+
+          var head = document.createElement('p');
+          head.className = 'search-group-label';
+          head.setAttribute('aria-hidden', 'true');
+          var headName = document.createElement('span');
+          headName.textContent = groups[g].label;
+          var headCount = document.createElement('span');
+          headCount.textContent = String(groups[g].items.length);
+          head.appendChild(headName);
+          head.appendChild(headCount);
+          group.appendChild(head);
+
+          for (var i = 0; i < groups[g].items.length; i++) {
+            var option = makeOption(groups[g].items[i], 'search-option-' + counter, terms);
+            option.style.setProperty('--i', String(counter));
+            counter++;
+            group.appendChild(option);
+            options.push(option);
+          }
+          fragment.appendChild(group);
+        }
+        results.appendChild(fragment);
+      }
+
+      if (raw && options.length) {
+        setActive(0, true);
+      } else {
+        updateExpanded();
+      }
+
+      if (enterNext && options.length && results) {
+        enterNext = false;
+        results.classList.add('is-entering');
+        window.clearTimeout(enterTimer);
+        enterTimer = window.setTimeout(function () {
+          results.classList.remove('is-entering');
+        }, 650);
+      }
+    }
+
+    function loadIndex() {
+      if (index || indexPromise) return;
+      indexError = false;
+      setStatus('Index', 'Loading index\u2026', false);
+      indexPromise = fetch('/search.json')
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          index = Array.isArray(data) ? data : [];
+          indexPromise = null;
+          if (dialog.open) render();
+        })
+        .catch(function () {
+          indexError = true;
+          indexPromise = null;
+          if (dialog.open) render();
+        });
+    }
+
+    function resetPalette() {
+      if (input) {
+        input.value = '';
+        input.removeAttribute('aria-activedescendant');
+        input.setAttribute('aria-expanded', 'true');
+      }
+      if (results) {
+        results.textContent = '';
+        results.classList.remove('is-entering');
+      }
+      if (empty) {
+        empty.textContent = '';
+        empty.classList.add('hidden');
+      }
+      options = [];
+      active = -1;
+      enterNext = true;
+      if (status) status.classList.remove('readout--fault');
+      setStatus('Index', 'Ready', false);
+    }
+
+    function openPalette() {
+      if (dialog.open || transitioning) return;
+      resetPalette();
+      if (!index && !indexPromise) loadIndex();
+
+      var finish = function () {
+        if (input) {
+          input.focus();
+          if (input.select) input.select();
+        }
+        render();
+      };
+
+      if (!canVT || reduced.matches) {
+        dialog.showModal();
+        finish();
+        return;
+      }
+
+      transitioning = true;
+      trigger.style.viewTransitionName = 'search-surface';
+      try {
+        var transition = document.startViewTransition(function () {
+          trigger.style.viewTransitionName = '';
+          dialog.style.viewTransitionName = 'search-surface';
+          dialog.showModal();
+          finish();
+        });
+        transition.finished.finally(function () {
+          dialog.style.viewTransitionName = '';
+          transitioning = false;
+        });
+      } catch (error) {
+        trigger.style.viewTransitionName = '';
+        dialog.style.viewTransitionName = '';
+        transitioning = false;
+        if (!dialog.open) {
+          dialog.showModal();
+          finish();
+        }
+      }
+    }
+
+    function closePalette() {
+      if (!dialog.open || transitioning) return;
+      if (!canVT || reduced.matches) {
+        dialog.close();
+        return;
+      }
+
+      transitioning = true;
+      dialog.style.viewTransitionName = 'search-surface';
+      try {
+        var transition = document.startViewTransition(function () {
+          dialog.style.viewTransitionName = '';
+          trigger.style.viewTransitionName = 'search-surface';
+          dialog.close();
+        });
+        transition.finished.finally(function () {
+          trigger.style.viewTransitionName = '';
+          transitioning = false;
+        });
+      } catch (error) {
+        dialog.style.viewTransitionName = '';
+        trigger.style.viewTransitionName = '';
+        transitioning = false;
+        if (dialog.open) dialog.close();
+      }
+    }
+
+    trigger.addEventListener('click', openPalette);
+    closeBtn?.addEventListener('click', closePalette);
+
+    // The palette lives in the persisted header; close it outright before a
+    // page transition so it never rides across a navigation.
+    document.addEventListener('astro:before-swap', function () {
+      if (!dialog.open) return;
+      transitioning = false;
+      dialog.style.viewTransitionName = '';
+      trigger.style.viewTransitionName = '';
+      dialog.close();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && (event.key === 'k' || event.key === 'K')) {
+        event.preventDefault();
+        if (dialog.open) closePalette();
+        else openPalette();
+      }
+    });
+
+    dialog.addEventListener('close', function () {
+      if (results) results.classList.remove('is-entering');
+      options = [];
+      active = -1;
+      if (input) {
+        input.value = '';
+        input.removeAttribute('aria-activedescendant');
+      }
+      if (empty) {
+        empty.textContent = '';
+        empty.classList.add('hidden');
+      }
+    });
+
+    dialog.addEventListener('cancel', function (event) {
+      if (!canVT || reduced.matches) return;
+      event.preventDefault();
+      closePalette();
+    });
+
+    // Light dismiss across browsers: pressed and released outside the panel.
+    dialog.addEventListener('pointerdown', function (event) {
+      if (event.target !== dialog) {
+        pointerStartedOutside = false;
+        return;
+      }
+      var rect = dialog.getBoundingClientRect();
+      pointerStartedOutside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+    });
+
+    dialog.addEventListener('pointerup', function (event) {
+      if (!pointerStartedOutside) return;
+      pointerStartedOutside = false;
+      var rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+        closePalette();
+      }
+    });
+
+    input?.addEventListener('compositionstart', function () {
+      composing = true;
+    });
+
+    input?.addEventListener('compositionend', function () {
+      composing = false;
+      if (results) results.classList.remove('is-entering');
+      enterNext = false;
+      render();
+    });
+
+    input?.addEventListener('input', function () {
+      if (composing) return;
+      if (results) results.classList.remove('is-entering');
+      enterNext = false;
+      render();
+    });
+
+    input?.addEventListener('keydown', function (event) {
+      if (event.isComposing || composing) return;
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (options.length) setActive(active < 0 ? 0 : active + 1, true);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (options.length) setActive(active < 0 ? options.length - 1 : active - 1, true);
+      } else if (event.key === 'Enter') {
+        if (active >= 0 && options[active]) {
+          event.preventDefault();
+          options[active].click();
+        }
+      }
     });
   })();
 </script>

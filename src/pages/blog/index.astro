@@ -5,21 +5,42 @@ import PageTitle from '../../components/PageTitle.astro';
 import SectionContainer from '../../components/SectionContainer.astro';
 import Link from '../../components/Link.astro';
 import { formatDate, readingTime, slugTag } from '../../utils/blog';
+import { getSeries } from '../../utils/series';
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
 
 const featured = posts[0];
-const recent = posts.slice(1);
 const accentCycle = ['bg-cyan', 'bg-pink', 'bg-green', 'bg-red', 'bg-yellow'];
+
+const tagCounts = new Map<string, { label: string; count: number }>();
+for (const post of posts) {
+  for (const tag of post.data.tags) {
+    const slug = slugTag(tag);
+    const entry = tagCounts.get(slug) ?? { label: tag, count: 0 };
+    entry.count++;
+    tagCounts.set(slug, entry);
+  }
+}
+const tagFilters = [...tagCounts.entries()]
+  .sort((a, b) => a[0].localeCompare(b[0]))
+  .map(([slug, { label, count }]) => ({ slug, label, count }));
+
+const seriesFilters = getSeries(posts).map((group) => ({
+  slug: slugTag(group.name),
+  label: group.name,
+  count: group.posts.length,
+}));
+
+const reading = new Map(posts.map((post) => [post.slug, readingTime(post.body)]));
 ---
 
 <LayoutWrapper title="Writing on platform engineering" description="Practitioner notes on OpenShift, Kubernetes, automation, and running platforms in production." url="/blog/">
   <SectionContainer>
     <PageTitle title="Blog" description={`${posts.length} posts and counting`} />
 
-    <!-- Search -->
+    <!-- Search + flight recorder controls -->
     <div class="mb-10">
       <label for="post-filter" class="mb-2 block font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
         Filter posts
@@ -31,6 +52,115 @@ const accentCycle = ['bg-cyan', 'bg-pink', 'bg-green', 'bg-red', 'bg-yellow'];
         autocomplete="off"
         class="w-full border-2 border-ink bg-white px-4 py-3 font-bold shadow-brutal-md placeholder:font-normal placeholder:text-ink/50 focus:outline-none focus:ring-0 dark:border-paper dark:bg-ink dark:text-paper dark:placeholder:text-paper/50"
       />
+
+      <div class="archive-console mt-4 border-2 border-ink bg-white shadow-brutal-md dark:border-paper dark:bg-ink" data-archive-controls hidden>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-ink px-4 py-2.5 dark:border-paper">
+          <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+            Refine
+          </span>
+          <button
+            type="button"
+            class="archive-reset ml-auto inline-flex min-h-[44px] items-center border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+            data-archive-reset
+            aria-label="Reset filters and sorting"
+          >
+            Reset
+          </button>
+        </div>
+
+        <div class="space-y-3 p-4">
+          <div class="grid gap-2 sm:grid-cols-[80px_1fr] sm:items-start">
+            <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70 sm:pt-3">
+              Tag
+            </span>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Filter by tag">
+              {tagFilters.map((tag) => (
+                <button
+                  type="button"
+                  class="archive-chip inline-flex min-h-[44px] items-center gap-1.5 border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+                  data-archive-tag={tag.slug}
+                  aria-pressed="false"
+                >
+                  #{tag.label}
+                  <span class="opacity-70">{tag.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {seriesFilters.length > 0 && (
+            <div class="grid gap-2 sm:grid-cols-[80px_1fr] sm:items-start">
+              <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70 sm:pt-3">
+                Series
+              </span>
+              <div class="flex flex-wrap gap-2" role="group" aria-label="Filter by series">
+                {seriesFilters.map((series) => (
+                  <button
+                    type="button"
+                    class="archive-chip inline-flex min-h-[44px] items-center gap-1.5 border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+                    data-archive-series={series.slug}
+                    aria-pressed="false"
+                  >
+                    {series.label}
+                    <span class="opacity-70">{series.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div class="grid gap-2 sm:grid-cols-[80px_1fr] sm:items-start">
+            <span class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70 sm:pt-3">
+              Read
+            </span>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Filter by read state">
+              <button
+                type="button"
+                class="archive-chip inline-flex min-h-[44px] items-center border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+                data-archive-read="all"
+                aria-pressed="true"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                class="archive-chip inline-flex min-h-[44px] items-center border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+                data-archive-read="read"
+                aria-pressed="false"
+              >
+                Read
+              </button>
+              <button
+                type="button"
+                class="archive-chip inline-flex min-h-[44px] items-center border-2 border-ink bg-white px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper dark:bg-ink dark:text-paper"
+                data-archive-read="unread"
+                aria-pressed="false"
+              >
+                Unread
+              </button>
+            </div>
+          </div>
+
+          <div class="grid gap-2 sm:grid-cols-[80px_1fr] sm:items-center">
+            <label for="archive-sort" class="font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+              Sort
+            </label>
+            <div>
+              <select
+                id="archive-sort"
+                class="min-h-[44px] border-2 border-ink bg-white px-3 py-2 font-mono text-xs font-bold uppercase text-ink shadow-brutal-xs transition-all dark:border-paper dark:bg-ink dark:text-paper"
+                data-archive-sort
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="quickest">Quickest read</option>
+                <option value="longest">Longest read</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div id="filter-status" role="status" class="readout readout--info mt-3">
         <div class="readout-head">
           <span class="readout-tag">Index</span>
@@ -39,99 +169,119 @@ const accentCycle = ['bg-cyan', 'bg-pink', 'bg-green', 'bg-red', 'bg-yellow'];
       </div>
     </div>
 
-    <!-- Featured post -->
-    {featured && (
-      <article class="post-item mb-8 border-2 border-ink bg-white shadow-brutal-lg transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink" data-search={`${featured.data.title} ${featured.data.summary ?? ''} ${featured.data.tags.join(' ')}`.toLowerCase()}>
-        <div class="grid grid-cols-1 md:grid-cols-2">
-          <div class="border-b-2 border-ink dark:border-paper md:border-b-0 md:border-r-2">
-            <div class="flex flex-wrap items-center gap-3 p-6 pb-0">
-              <span class="border-2 border-ink bg-pink px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-pink dark:text-ink">
-                Featured
-              </span>
-              <time datetime={featured.data.date.toISOString()} class="border-2 border-ink px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:text-paper">
-                {formatDate(featured.data.date)}
-              </time>
-              <span class="border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-cyan dark:text-ink">
-                {readingTime(featured.body)} min read
-              </span>
-            </div>
-            <div class="p-6">
-              <h2 class="font-display text-2xl font-black uppercase tracking-tight text-ink dark:text-paper sm:text-3xl break-words">
-                <Link href={`/blog/${featured.slug}/`} class="text-ink dark:text-paper hover:underline decoration-2 underline-offset-4">
-                  {featured.data.title}
-                </Link>
-              </h2>
-              {featured.data.summary && (
-                <p class="mt-3 leading-relaxed text-ink/70 dark:text-paper/70">
-                  {featured.data.summary}
-                </p>
-              )}
-              <div class="mt-5 flex flex-wrap gap-2">
-                {featured.data.tags.map((tag) => (
-                  <a
-                    href={`/tags/${slugTag(tag)}/`}
-                    class="inline-block border-2 border-ink bg-yellow px-2 py-1 font-mono text-xs font-bold uppercase text-ink transition-all hover:translate-x-[2px] hover:translate-y-[2px] dark:border-paper"
-                  >
-                    #{tag}
-                  </a>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center justify-center bg-paper-muted p-8 dark:bg-ink">
-            <div class="text-center">
-              <span class="block font-display text-6xl font-black uppercase leading-none tracking-tight text-ink sm:text-7xl dark:text-paper">
-                {readingTime(featured.body)}
-              </span>
-              <span class="mt-2 block font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
-                min read
-              </span>
-            </div>
-          </div>
-        </div>
-      </article>
-    )}
-
-    <!-- Recent posts grid -->
+    <!-- One list for every post; featured leads as a full-width card -->
     <ul id="post-list" class="grid gap-6 sm:grid-cols-2">
-      {recent.map((post, i) => (
-        <li
-          class="post-item border-2 border-ink bg-white p-6 shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink"
-          data-search={`${post.data.title} ${post.data.summary ?? ''} ${post.data.tags.join(' ')}`.toLowerCase()}
-        >
-          <div class="flex flex-wrap items-center gap-3">
-            <time datetime={post.data.date.toISOString()} class="border-2 border-ink px-2 py-1 font-mono text-xs font-black uppercase dark:border-paper">
-              {formatDate(post.data.date)}
-            </time>
-            <span class={`border-2 border-ink px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:text-ink ${accentCycle[i % accentCycle.length]}`}>
-              {readingTime(post.body)} min
-            </span>
-          </div>
+      {posts.map((post, index) => {
+        const isFeatured = index === 0;
+        const minutes = reading.get(post.slug) ?? readingTime(post.body);
+        const dataAttrs = {
+          'data-slug': post.slug,
+          'data-search': `${post.data.title} ${post.data.summary ?? ''} ${post.data.tags.join(' ')}`.toLowerCase(),
+          'data-tags': ` ${post.data.tags.map(slugTag).join(' ')} `,
+          'data-series': post.data.series ? slugTag(post.data.series) : '',
+          'data-date': String(post.data.date.valueOf()),
+          'data-reading': String(minutes),
+        };
+        return isFeatured ? (
+          <li
+            class="post-item border-2 border-ink bg-white shadow-brutal-lg transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink sm:col-span-2"
+            {...dataAttrs}
+          >
+            <article>
+              <div class="grid grid-cols-1 md:grid-cols-2">
+                <div class="border-b-2 border-ink dark:border-paper md:border-b-0 md:border-r-2">
+                  <div class="flex flex-wrap items-center gap-3 p-6 pb-0">
+                    <span class="border-2 border-ink bg-pink px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-pink dark:text-ink">
+                      Featured
+                    </span>
+                    <time datetime={post.data.date.toISOString()} class="border-2 border-ink px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:text-paper">
+                      {formatDate(post.data.date)}
+                    </time>
+                    <span class="border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-cyan dark:text-ink">
+                      {minutes} min read
+                    </span>
+                    <span data-read-chip hidden class="archive-read border-2 border-ink bg-green px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-green dark:text-ink">
+                      Read
+                    </span>
+                  </div>
+                  <div class="p-6">
+                    <h2 class="font-display text-2xl font-black uppercase tracking-tight text-ink dark:text-paper sm:text-3xl break-words" style={`view-transition-name: post-title-${post.slug}`}>
+                      <Link href={`/blog/${post.slug}/`} class="text-ink dark:text-paper hover:underline decoration-2 underline-offset-4">
+                        {post.data.title}
+                      </Link>
+                    </h2>
+                    {post.data.summary && (
+                      <p class="mt-3 leading-relaxed text-ink/70 dark:text-paper/70">
+                        {post.data.summary}
+                      </p>
+                    )}
+                    <div class="mt-5 flex flex-wrap gap-2">
+                      {post.data.tags.map((tag) => (
+                        <a
+                          href={`/tags/${slugTag(tag)}/`}
+                          class="inline-block border-2 border-ink bg-yellow px-2 py-1 font-mono text-xs font-bold uppercase text-ink transition-all hover:translate-x-[2px] hover:translate-y-[2px] dark:border-paper"
+                        >
+                          #{tag}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-center bg-paper-muted p-8 dark:bg-ink">
+                  <div class="text-center">
+                    <span class="block font-display text-6xl font-black uppercase leading-none tracking-tight text-ink sm:text-7xl dark:text-paper">
+                      {minutes}
+                    </span>
+                    <span class="mt-2 block font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
+                      min read
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </li>
+        ) : (
+          <li
+            class="post-item border-2 border-ink bg-white p-6 shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink"
+            {...dataAttrs}
+          >
+            <div class="flex flex-wrap items-center gap-3">
+              <time datetime={post.data.date.toISOString()} class="border-2 border-ink px-2 py-1 font-mono text-xs font-black uppercase dark:border-paper">
+                {formatDate(post.data.date)}
+              </time>
+              <span class={`border-2 border-ink px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:text-ink ${accentCycle[(index - 1) % accentCycle.length]}`}>
+                {minutes} min
+              </span>
+              <span data-read-chip hidden class="archive-read border-2 border-ink bg-green px-2 py-1 font-mono text-xs font-black uppercase text-ink dark:border-paper dark:bg-green dark:text-ink">
+                Read
+              </span>
+            </div>
 
-          <h2 class="mt-4 font-display text-xl font-black uppercase tracking-tight text-ink dark:text-paper sm:text-2xl">
-            <Link href={`/blog/${post.slug}/`} class="text-ink dark:text-paper hover:underline decoration-2 underline-offset-4">
-              {post.data.title}
-            </Link>
-          </h2>
+            <h2 class="mt-4 font-display text-xl font-black uppercase tracking-tight text-ink dark:text-paper sm:text-2xl" style={`view-transition-name: post-title-${post.slug}`}>
+              <Link href={`/blog/${post.slug}/`} class="text-ink dark:text-paper hover:underline decoration-2 underline-offset-4">
+                {post.data.title}
+              </Link>
+            </h2>
 
-          {post.data.summary && (
-            <p class="mt-3 leading-relaxed text-ink/70 dark:text-paper/70">
-              {post.data.summary}
-            </p>
-          )}
+            {post.data.summary && (
+              <p class="mt-3 leading-relaxed text-ink/70 dark:text-paper/70">
+                {post.data.summary}
+              </p>
+            )}
 
-          <div class="mt-5 flex flex-wrap gap-2">
-            {post.data.tags.map((tag) => (
-              <a
-                href={`/tags/${slugTag(tag)}/`}
-                class="inline-block border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-bold uppercase text-ink transition-all hover:translate-x-[2px] hover:translate-y-[2px] dark:border-paper"
-              >
-                #{tag}
-              </a>
-            ))}
-          </div>
-        </li>
-      ))}
+            <div class="mt-5 flex flex-wrap gap-2">
+              {post.data.tags.map((tag) => (
+                <a
+                  href={`/tags/${slugTag(tag)}/`}
+                  class="inline-block border-2 border-ink bg-cyan px-2 py-1 font-mono text-xs font-bold uppercase text-ink transition-all hover:translate-x-[2px] hover:translate-y-[2px] dark:border-paper"
+                >
+                  #{tag}
+                </a>
+              ))}
+            </div>
+          </li>
+        );
+      })}
     </ul>
 
     <div id="filter-empty" class="readout readout--fault mt-8 hidden">
@@ -139,43 +289,238 @@ const accentCycle = ['bg-cyan', 'bg-pink', 'bg-green', 'bg-red', 'bg-yellow'];
         <span class="readout-tag">No signal</span>
       </div>
       <div class="readout-body">
-        <p>
-          No posts match &ldquo;<span id="filter-empty-term" class="normal-case"></span>&rdquo;.
+        <p id="filter-empty-message" class="normal-case">No posts match the current filters.</p>
+        <p class="mt-1 normal-case text-ink/70 dark:text-paper/70">
+          Try a shorter term, clear a filter, or browse the tags.
         </p>
-        <p class="mt-1 text-ink/70 dark:text-paper/70">
-          Try a shorter term, or browse the tags.
-        </p>
+        <button
+          type="button"
+          id="filter-empty-clear"
+          class="mt-3 inline-flex min-h-[44px] items-center border-2 border-ink bg-yellow px-3 py-2 font-mono text-xs font-bold uppercase text-ink shadow-brutal-sm transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:border-paper"
+        >
+          Clear filters
+        </button>
       </div>
     </div>
   </SectionContainer>
 </LayoutWrapper>
 
-<script is:inline>
-  (function() {
+<script is:inline data-astro-rerun>
+  (function () {
     var input = document.getElementById('post-filter');
-    var items = Array.from(document.querySelectorAll('.post-item'));
+    var list = document.getElementById('post-list');
+    var items = Array.prototype.slice.call(document.querySelectorAll('#post-list .post-item'));
+    if (!list || !items.length) return;
+
+    if (window.__archiveAbort) window.__archiveAbort.abort();
+    var navAbort = new AbortController();
+    window.__archiveAbort = navAbort;
+    var signal = navAbort.signal;
+    document.addEventListener('astro:before-swap', function () { navAbort.abort(); }, { signal: signal });
+
+    var controls = document.querySelector('[data-archive-controls]');
+    var tagButtons = Array.prototype.slice.call(document.querySelectorAll('[data-archive-tag]'));
+    var seriesButtons = Array.prototype.slice.call(document.querySelectorAll('[data-archive-series]'));
+    var readButtons = Array.prototype.slice.call(document.querySelectorAll('[data-archive-read]'));
+    var sortSelect = document.querySelector('[data-archive-sort]');
+    var resetButton = document.querySelector('[data-archive-reset]');
+    var emptyClear = document.getElementById('filter-empty-clear');
     var statusText = document.getElementById('filter-status-text');
     var empty = document.getElementById('filter-empty');
-    var emptyTerm = document.getElementById('filter-empty-term');
+    var emptyMessage = document.getElementById('filter-empty-message');
     var total = items.length;
+    var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
-    input?.addEventListener('input', function() {
-      var raw = input.value.trim();
-      var q = raw.toLowerCase();
+    var tagSlugs = tagButtons.map(function (b) { return b.getAttribute('data-archive-tag'); });
+    var seriesSlugs = seriesButtons.map(function (b) { return b.getAttribute('data-archive-series'); });
+    var sortValues = ['newest', 'oldest', 'quickest', 'longest'];
+
+    var state = { q: '', tag: '', series: '', read: 'all', sort: 'newest' };
+
+    function loadReadSet() {
+      var set = {};
+      function add(list) {
+        if (!Array.isArray(list)) return;
+        for (var i = 0; i < list.length; i++) if (typeof list[i] === 'string') set[list[i]] = true;
+      }
+      try { add(JSON.parse(localStorage.getItem('read-posts') || '[]')); } catch (e) {}
+      try {
+        for (var k = 0; k < localStorage.length; k++) {
+          var key = localStorage.key(k);
+          if (key && key.indexOf('series-read:') === 0) {
+            add(JSON.parse(localStorage.getItem(key) || '[]'));
+          }
+        }
+      } catch (e) {}
+      return set;
+    }
+
+    var readSet = loadReadSet();
+    for (var i = 0; i < items.length; i++) {
+      var chip = items[i].querySelector('[data-read-chip]');
+      if (chip) chip.hidden = !readSet[items[i].getAttribute('data-slug')];
+    }
+
+    function readParams() {
+      var params = new URLSearchParams(window.location.search);
+      var q = params.get('q') || '';
+      if (input) input.value = q;
+      state.q = q;
+      var tag = params.get('tag') || '';
+      state.tag = tagSlugs.indexOf(tag) !== -1 ? tag : '';
+      var series = params.get('series') || '';
+      state.series = seriesSlugs.indexOf(series) !== -1 ? series : '';
+      var read = params.get('read') || 'all';
+      state.read = read === 'read' || read === 'unread' ? read : 'all';
+      var sort = params.get('sort') || 'newest';
+      state.sort = sortValues.indexOf(sort) !== -1 ? sort : 'newest';
+    }
+
+    function writeParams() {
+      var params = new URLSearchParams();
+      if (state.q.trim()) params.set('q', state.q.trim());
+      if (state.tag) params.set('tag', state.tag);
+      if (state.series) params.set('series', state.series);
+      if (state.read !== 'all') params.set('read', state.read);
+      if (state.sort !== 'newest') params.set('sort', state.sort);
+      var qs = params.toString();
+      var next = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+      if (window.history && history.replaceState) history.replaceState(null, '', next);
+    }
+
+    function applySort() {
+      var sorted = items.slice();
+      sorted.sort(function (a, b) {
+        var da = Number(a.getAttribute('data-date')) || 0;
+        var db = Number(b.getAttribute('data-date')) || 0;
+        var ra = Number(a.getAttribute('data-reading')) || 0;
+        var rb = Number(b.getAttribute('data-reading')) || 0;
+        if (state.sort === 'oldest') return da - db;
+        if (state.sort === 'quickest') return ra - rb || db - da;
+        if (state.sort === 'longest') return rb - ra || db - da;
+        return db - da;
+      });
+      for (var n = 0; n < sorted.length; n++) list.appendChild(sorted[n]);
+    }
+
+    function matches(item) {
+      var q = state.q.trim().toLowerCase();
+      if (q && (item.getAttribute('data-search') || '').indexOf(q) === -1) return false;
+      if (state.tag && (item.getAttribute('data-tags') || '').indexOf(' ' + state.tag + ' ') === -1) return false;
+      if (state.series && item.getAttribute('data-series') !== state.series) return false;
+      var isRead = !!readSet[item.getAttribute('data-slug')];
+      if (state.read === 'read' && !isRead) return false;
+      if (state.read === 'unread' && isRead) return false;
+      return true;
+    }
+
+    function render(syncUrl) {
+      applySort();
       var visible = 0;
-      for (var i = 0; i < items.length; i++) {
-        var item = items[i];
-        var hit = !q || (item.dataset.search || '').includes(q);
-        item.classList.toggle('hidden', !hit);
+      for (var n = 0; n < items.length; n++) {
+        var hit = matches(items[n]);
+        items[n].classList.toggle('hidden', !hit);
         if (hit) visible++;
       }
+      for (var t = 0; t < tagButtons.length; t++) {
+        tagButtons[t].setAttribute('aria-pressed', tagButtons[t].getAttribute('data-archive-tag') === state.tag ? 'true' : 'false');
+      }
+      for (var s = 0; s < seriesButtons.length; s++) {
+        seriesButtons[s].setAttribute('aria-pressed', seriesButtons[s].getAttribute('data-archive-series') === state.series ? 'true' : 'false');
+      }
+      for (var r = 0; r < readButtons.length; r++) {
+        readButtons[r].setAttribute('aria-pressed', readButtons[r].getAttribute('data-archive-read') === state.read ? 'true' : 'false');
+      }
+      if (sortSelect) sortSelect.value = state.sort;
+
+      var raw = state.q.trim();
+      var hasFilter = !!raw || !!state.tag || !!state.series || state.read !== 'all';
       if (statusText) {
-        statusText.textContent = q
+        statusText.textContent = hasFilter
           ? visible + ' of ' + total + ' posts match'
           : 'Showing all ' + total + ' posts';
       }
-      if (emptyTerm) emptyTerm.textContent = raw;
-      empty?.classList.toggle('hidden', visible !== 0);
-    });
+      if (empty) empty.classList.toggle('hidden', visible !== 0);
+      if (emptyMessage) {
+        emptyMessage.textContent = raw
+          ? 'No posts match \u201c' + raw + '\u201d.'
+          : 'No posts match the current filters.';
+      }
+      if (syncUrl !== false) writeParams();
+    }
+
+    function transition(mutate) {
+      if (document.startViewTransition && !(reduceMotion && reduceMotion.matches)) {
+        document.startViewTransition(mutate);
+      } else {
+        mutate();
+      }
+    }
+
+    function resetAll() {
+      state.q = '';
+      state.tag = '';
+      state.series = '';
+      state.read = 'all';
+      state.sort = 'newest';
+      if (input) input.value = '';
+      transition(function () { render(true); });
+    }
+
+    // Controls and read chips are progressive enhancement; without JS the full
+    // list and the text input's native behavior remain.
+    if (controls) controls.hidden = false;
+
+    readParams();
+    render(false);
+
+    if (input) {
+      input.addEventListener('input', function () {
+        state.q = input.value;
+        render(true);
+      }, { signal: signal });
+    }
+    for (var tb = 0; tb < tagButtons.length; tb++) {
+      (function (button) {
+        button.addEventListener('click', function () {
+          var slug = button.getAttribute('data-archive-tag');
+          state.tag = state.tag === slug ? '' : slug;
+          transition(function () { render(true); });
+        }, { signal: signal });
+      })(tagButtons[tb]);
+    }
+    for (var sb = 0; sb < seriesButtons.length; sb++) {
+      (function (button) {
+        button.addEventListener('click', function () {
+          var slug = button.getAttribute('data-archive-series');
+          state.series = state.series === slug ? '' : slug;
+          transition(function () { render(true); });
+        }, { signal: signal });
+      })(seriesButtons[sb]);
+    }
+    for (var rb = 0; rb < readButtons.length; rb++) {
+      (function (button) {
+        button.addEventListener('click', function () {
+          var value = button.getAttribute('data-archive-read') || 'all';
+          if (state.read === value) return;
+          state.read = value;
+          transition(function () { render(true); });
+        }, { signal: signal });
+      })(readButtons[rb]);
+    }
+    if (sortSelect) {
+      sortSelect.addEventListener('change', function () {
+        var value = sortSelect.value;
+        state.sort = sortValues.indexOf(value) !== -1 ? value : 'newest';
+        transition(function () { render(true); });
+      }, { signal: signal });
+    }
+    if (resetButton) resetButton.addEventListener('click', resetAll, { signal: signal });
+    if (emptyClear) emptyClear.addEventListener('click', resetAll, { signal: signal });
+
+    window.addEventListener('popstate', function () {
+      readParams();
+      render(false);
+    }, { signal: signal });
   })();
 </script>

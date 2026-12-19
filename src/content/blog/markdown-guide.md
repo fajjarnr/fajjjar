@@ -4,7 +4,7 @@ date: '2025-02-10'
 tags: ['markdown', 'guide']
 summary: 'A practical tour of the Markdown features this blog supports, from emphasis to tables.'
 authors: ['default']
-layout: PostSimple
+postLayout: PostSimple
 ---
 
 Markdown is the lingua franca of static sites. This post doubles as a

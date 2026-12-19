@@ -7,7 +7,6 @@ email: mailto:sparrowhawk@example.com
 twitter: https://twitter.com/sparrowhawk
 linkedin: https://www.linkedin.com/in/sparrowhawk
 github: https://github.com/sparrowhawk
-layout: AuthorLayout
 ---
 
 Sparrowhawk is a guest writer who occasionally drops by to document the

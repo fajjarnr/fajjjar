@@ -5,7 +5,7 @@ lastmod: '2025-07-01'
 tags: ['astro', 'guide']
 summary: 'How Astro maps files to routes, and how to keep a growing project navigable.'
 authors: ['sparrowhawk']
-layout: PostBanner
+postLayout: PostBanner
 ---
 
 Astro's routing is file-based, which means the directory tree under

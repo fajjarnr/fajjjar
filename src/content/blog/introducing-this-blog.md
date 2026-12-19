@@ -5,7 +5,7 @@ lastmod: '2025-02-01'
 tags: ['astro', 'meta']
 summary: 'Why I rebuilt my blog with Astro, Tailwind CSS, and a deliberately loud neo-brutalist design.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 ---
 
 Welcome to the new blog. After years of fighting with one framework or

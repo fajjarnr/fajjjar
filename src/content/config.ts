@@ -11,7 +11,9 @@ const blog = defineCollection({
     summary: z.string().optional(),
     images: z.array(z.string()).optional(),
     authors: z.array(z.string()).default(['default']),
-    layout: z.enum(['PostLayout', 'PostSimple', 'PostBanner']).default('PostLayout'),
+    // Not named `layout`: Astro 5 reserves that Markdown frontmatter key and
+    // logs a glob-loader error for every content entry that uses it.
+    postLayout: z.enum(['PostLayout', 'PostSimple', 'PostBanner']).default('PostLayout'),
     canonicalUrl: z.string().optional(),
     // Posts sharing a `series` value form an ordered reading path. `seriesPart`
     // orders them; it falls back to date order when omitted.
@@ -31,7 +33,6 @@ const authors = defineCollection({
     twitter: z.string().optional(),
     linkedin: z.string().optional(),
     github: z.string().optional(),
-    layout: z.string().optional(),
   }),
 });
 

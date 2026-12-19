@@ -4,7 +4,7 @@ date: '2025-03-14'
 tags: ['math', 'katex']
 summary: 'How to write inline and display math in Markdown using remark-math and rehype-katex.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 ---
 
 Math is a first-class citizen on this blog. Thanks to `remark-math` and

@@ -4,7 +4,7 @@ date: '2026-12-10'
 tags: ['kubernetes', 'security', 'containers', 'red-team']
 summary: 'Dapat shell di Pod foothold? Jangan langsung escape. Petakan dulu dua jalan keluarnya: ke API server lewat token ServiceAccount, atau ke host lewat celah di batas kernel. Jalan di lab kind dari Bagian 0.'
 authors: ['default']
-layout: PostLayout
+postLayout: PostLayout
 draft: false
 series: 'Kubernetes Red Teaming'
 seriesPart: 1
