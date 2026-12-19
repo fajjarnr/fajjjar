@@ -1,0 +1,306 @@
+---
+/**
+ * Scroll bus: a fixed left-edge page map plus a telemetry console. The rail
+ * plots each page section at the scroll position where it reaches the top of
+ * the reading area; the carriage tracks reading progress, and the console
+ * reports scroll percentage and velocity. Native scroll listeners only:
+ * teardown rides an AbortController across ClientRouter swaps, the rAF loop
+ * stops when the wheel stops, and reduced motion drops the velocity readout
+ * to a static percentage.
+ */
+---
+
+<div class="scroll-bus" data-bus hidden>
+  <div class="scroll-bus-track" aria-hidden="true">
+    <span class="scroll-bus-fill" data-bus-fill></span>
+    <span class="scroll-bus-thumb" data-bus-thumb></span>
+  </div>
+  <nav class="scroll-bus-stations" data-bus-stations aria-label="Page sections"></nav>
+</div>
+
+<div class="scroll-console" data-bus-console hidden aria-hidden="true">
+  <span data-bus-pct>000%</span>
+  <span class="scroll-console-dir" data-bus-dir>&middot;</span>
+  <span class="scroll-console-speed" data-bus-speed>0000 PX/S</span>
+  <span class="scroll-console-meter" data-bus-meter><i></i><i></i><i></i><i></i><i></i></span>
+</div>
+
+<script is:inline data-astro-rerun>
+  (function () {
+    var root = document.querySelector('[data-bus]');
+    var consoleEl = document.querySelector('[data-bus-console]');
+    if (!root || !consoleEl) return;
+
+    if (window.__scrollBusAbort) window.__scrollBusAbort.abort();
+    var ctrl = new AbortController();
+    window.__scrollBusAbort = ctrl;
+    var signal = ctrl.signal;
+
+    var html = document.documentElement;
+    var track = root.querySelector('.scroll-bus-track');
+    var fill = root.querySelector('[data-bus-fill]');
+    var thumb = root.querySelector('[data-bus-thumb]');
+    var stationsEl = root.querySelector('[data-bus-stations]');
+    var pctEl = consoleEl.querySelector('[data-bus-pct]');
+    var dirEl = consoleEl.querySelector('[data-bus-dir]');
+    var speedEl = consoleEl.querySelector('[data-bus-speed]');
+    var meterEl = consoleEl.querySelector('[data-bus-meter]');
+    var cells = meterEl ? meterEl.querySelectorAll('i') : [];
+    var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var reduce = !!(motionQuery && motionQuery.matches);
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function pad(value, size) {
+      var out = String(value);
+      while (out.length < size) out = '0' + out;
+      return out;
+    }
+
+    function cleanLabel(el) {
+      var label = (el.getAttribute('data-bus-label') || el.textContent || '')
+        .replace(/#\s*$/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return label || 'Section';
+    }
+
+    function nowMs() {
+      return window.performance && window.performance.now ? window.performance.now() : Date.now();
+    }
+
+    // Stations: article h2 headings, otherwise explicit page landmarks.
+    // Capped so the rail stays a map rather than a second table of contents.
+    var targets = [];
+    var article = document.querySelector('article.post-prose');
+    if (article) {
+      var headings = article.querySelectorAll('h2[id]');
+      for (var h = 0; h < headings.length && targets.length < 10; h++) {
+        targets.push({ el: headings[h], label: cleanLabel(headings[h]) });
+      }
+    } else {
+      var marks = document.querySelectorAll('[data-bus-station]');
+      for (var m = 0; m < marks.length && targets.length < 10; m++) {
+        targets.push({ el: marks[m], label: cleanLabel(marks[m]) });
+      }
+    }
+
+    var stations = [];
+    for (var i = 0; i < targets.length; i++) {
+      var target = targets[i];
+      if (!target.el.id) target.el.id = 'scroll-station-' + (i + 1);
+      var link = document.createElement('a');
+      link.className = 'bus-station';
+      link.href = '#' + target.el.id;
+      link.setAttribute('aria-label', 'Jump to ' + target.label);
+      var tick = document.createElement('span');
+      tick.className = 'bus-tick';
+      tick.setAttribute('aria-hidden', 'true');
+      var lab = document.createElement('span');
+      lab.className = 'bus-label';
+      lab.setAttribute('aria-hidden', 'true');
+      lab.textContent = target.label;
+      link.appendChild(tick);
+      link.appendChild(lab);
+      stationsEl.appendChild(link);
+      stations.push({ el: target.el, link: link });
+    }
+    if (!stations.length) stationsEl.hidden = true;
+
+    var metrics = { max: 0, trackH: 0, headerH: 60, docTops: [] };
+    var active = -1;
+    var lastPct = -1;
+    var lastSpeed = -1;
+    var lastDir = '';
+    var lastLit = -1;
+    var raf = 0;
+    var hideTimer = 0;
+    var lastY = window.scrollY || 0;
+    var lastT = nowMs();
+    var vel = 0;
+
+    function revealConsole() {
+      if (consoleEl.getAttribute('data-visible') !== 'true') {
+        consoleEl.setAttribute('data-visible', 'true');
+      }
+      if (hideTimer) window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(function () {
+        hideTimer = 0;
+        consoleEl.removeAttribute('data-visible');
+      }, 900);
+    }
+
+    function measure() {
+      var scrollY = window.scrollY || 0;
+      metrics.max = Math.max(0, html.scrollHeight - window.innerHeight);
+      metrics.trackH = track ? track.getBoundingClientRect().height : 0;
+      var header = document.querySelector('header');
+      metrics.headerH = header ? header.getBoundingClientRect().height : 60;
+      var probe = metrics.headerH + 24;
+      var trackH = metrics.trackH;
+      metrics.docTops = [];
+      if (!trackH) return;
+
+      var ys = [];
+      for (var s = 0; s < stations.length; s++) {
+        var top = stations[s].el.getBoundingClientRect().top + scrollY;
+        metrics.docTops.push(top);
+        var ratio = metrics.max > 0 ? clamp((top - probe) / metrics.max, 0, 1) : 0;
+        ys.push(ratio * trackH);
+      }
+
+      // Keep 44px hit targets from overlapping: relax each tick down to the
+      // next gap, then pull the tail back into the track.
+      var gap = Math.min(44, trackH / Math.max(1, ys.length - 1));
+      for (var a = 1; a < ys.length; a++) {
+        if (ys[a] < ys[a - 1] + gap) ys[a] = ys[a - 1] + gap;
+      }
+      for (var b = ys.length - 2; b >= 0; b--) {
+        if (ys[b] > ys[b + 1] - gap) ys[b] = ys[b + 1] - gap;
+      }
+      for (var c = 0; c < ys.length; c++) {
+        stations[c].link.style.top = clamp(ys[c], 0, trackH).toFixed(2) + 'px';
+      }
+    }
+
+    function progress() {
+      if (metrics.max <= 0) return 1;
+      var scrollY = window.scrollY || 0;
+      return clamp(scrollY / metrics.max, 0, 1);
+    }
+
+    function activeStation() {
+      if (!stations.length) return -1;
+      var probe = (window.scrollY || 0) + metrics.headerH + 24;
+      var idx = 0;
+      for (var s = 0; s < metrics.docTops.length; s++) {
+        if (metrics.docTops[s] <= probe) idx = s;
+      }
+      return idx;
+    }
+
+    function drawPosition(p) {
+      if (fill) fill.style.transform = 'scaleY(' + p.toFixed(4) + ')';
+      if (thumb) thumb.style.transform = 'translateY(' + (p * metrics.trackH).toFixed(2) + 'px)';
+      var pct = Math.round(p * 100);
+      if (pct !== lastPct) {
+        pctEl.textContent = pad(pct, 3) + '%';
+        lastPct = pct;
+      }
+      var idx = activeStation();
+      if (idx !== active) {
+        if (active >= 0 && stations[active]) {
+          stations[active].link.removeAttribute('data-active');
+          stations[active].link.removeAttribute('aria-current');
+        }
+        if (idx >= 0 && stations[idx]) {
+          stations[idx].link.setAttribute('data-active', 'true');
+          stations[idx].link.setAttribute('aria-current', 'location');
+        }
+        active = idx;
+      }
+    }
+
+    function drawVelocity(v) {
+      if (reduce) return;
+      var abs = Math.abs(v);
+      var speed = Math.min(9999, Math.round(abs / 10) * 10);
+      if (speed !== lastSpeed) {
+        speedEl.textContent = pad(speed, 4) + ' PX/S';
+        lastSpeed = speed;
+      }
+      var dir = speed < 20 ? '\u00b7' : (v > 0 ? '\u25b2' : '\u25bc');
+      if (dir !== lastDir) {
+        dirEl.textContent = dir;
+        lastDir = dir;
+      }
+      var lit = 0;
+      if (abs >= 80) lit++;
+      if (abs >= 320) lit++;
+      if (abs >= 700) lit++;
+      if (abs >= 1300) lit++;
+      if (abs >= 2200) lit++;
+      if (lit !== lastLit) {
+        for (var c = 0; c < cells.length; c++) {
+          if (c < lit) cells[c].setAttribute('data-lit', 'true');
+          else cells[c].removeAttribute('data-lit');
+        }
+        lastLit = lit;
+      }
+    }
+
+    function step(now) {
+      raf = 0;
+      var idle = now - lastT;
+      if (!reduce && idle > 50) vel *= 0.82;
+      drawPosition(progress());
+      if (reduce || (Math.abs(vel) < 5 && idle > 200)) {
+        if (!reduce) {
+          vel = 0;
+          drawVelocity(0);
+        }
+        return;
+      }
+      drawVelocity(vel);
+      raf = window.requestAnimationFrame(step);
+    }
+
+    function schedule() {
+      if (!raf) raf = window.requestAnimationFrame(step);
+    }
+
+    function onScroll() {
+      var now = nowMs();
+      var y = window.scrollY || 0;
+      var dt = Math.max(8, now - lastT);
+      var inst = clamp(((y - lastY) / dt) * 1000, -6000, 6000);
+      if (!reduce) vel = vel * 0.65 + inst * 0.35;
+      lastY = y;
+      lastT = now;
+      revealConsole();
+      schedule();
+    }
+
+    function refresh() {
+      measure();
+      schedule();
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true, signal: signal });
+    window.addEventListener('resize', refresh, { passive: true, signal: signal });
+
+    if (window.ResizeObserver) {
+      var observer = new ResizeObserver(refresh);
+      observer.observe(document.body);
+      signal.addEventListener('abort', function () { observer.disconnect(); });
+    }
+
+    if (motionQuery && motionQuery.addEventListener) {
+      motionQuery.addEventListener('change', function (event) {
+        reduce = event.matches;
+        if (reduce) {
+          vel = 0;
+          lastSpeed = -1;
+          lastDir = '';
+          lastLit = -1;
+        }
+        refresh();
+      }, { signal: signal });
+    }
+
+    signal.addEventListener('abort', function () {
+      if (raf) window.cancelAnimationFrame(raf);
+      if (hideTimer) window.clearTimeout(hideTimer);
+      raf = 0;
+      hideTimer = 0;
+    });
+
+    root.hidden = false;
+    consoleEl.hidden = false;
+    measure();
+    drawPosition(progress());
+    drawVelocity(0);
+  })();
+</script>

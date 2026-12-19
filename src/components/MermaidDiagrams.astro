@@ -64,6 +64,99 @@
       done(ok);
     }
 
+    /* Scroll-scrubbed wiring: once Mermaid has drawn a diagram, solid edges
+       draw from source to target as the figure crosses the viewport. Dotted
+       edges keep their pattern and stay static; reduced motion leaves every
+       edge drawn from the start. Clones in the viewer/export are settled to
+       the fully wired state. */
+    var wired = [];
+    var wireRaf = 0;
+    var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    function settleWires(root) {
+      var edges = root.querySelectorAll('.flowchart-link, .messageLine0');
+      for (var i = 0; i < edges.length; i++) {
+        edges[i].style.strokeDasharray = '';
+        edges[i].style.strokeDashoffset = '';
+        edges[i].style.markerEnd = '';
+        edges[i].style.markerStart = '';
+      }
+    }
+
+    function setWire(wire, t) {
+      var q = Math.round(t * 1000) / 1000;
+      if (wire._wireQ === q) return;
+      wire._wireQ = q;
+      wire.style.strokeDashoffset = String(1 - q);
+      if (wire._wireEnd) wire.style.markerEnd = q >= 1 ? '' : 'none';
+      if (wire._wireStart) wire.style.markerStart = q >= 1 ? '' : 'none';
+    }
+
+    function updateWires() {
+      wireRaf = 0;
+      if (!wired.length) return;
+      var vh = window.innerHeight || 0;
+      var start = vh * 0.92;
+      var end = vh * 0.35;
+      var span = start - end;
+      for (var d = 0; d < wired.length; d++) {
+        var diagram = wired[d];
+        if (diagram.done) continue;
+        var rect = diagram.svg.getBoundingClientRect();
+        var p = Math.max(0, Math.min(1, (start - rect.top) / span));
+        if (p >= 1) {
+          for (var w = 0; w < diagram.wires.length; w++) setWire(diagram.wires[w], 1);
+          diagram.done = true;
+          continue;
+        }
+        if (rect.top > vh + 240) continue;
+        for (var e = 0; e < diagram.wires.length; e++) {
+          var stagger = diagram.wires.length > 1 ? (e / (diagram.wires.length - 1)) * 0.55 : 0;
+          var local = Math.max(0, Math.min(1, (p - stagger) / 0.45));
+          local = 1 - Math.pow(1 - local, 3);
+          setWire(diagram.wires[e], local);
+        }
+      }
+    }
+
+    function armWires(svg) {
+      if (reduceMotion || svg._wired) return;
+      var edges = svg.querySelectorAll('path.flowchart-link:not(.edge-pattern-dotted):not(.edge-pattern-dashed), .messageLine0');
+      if (!edges.length) return;
+      var list = [];
+      for (var i = 0; i < edges.length; i++) {
+        var edge = edges[i];
+        edge.setAttribute('pathLength', '1');
+        edge.style.strokeDasharray = '1';
+        edge.style.strokeDashoffset = '1';
+        edge._wireQ = 0;
+        edge._wireEnd = !!edge.getAttribute('marker-end');
+        edge._wireStart = !!edge.getAttribute('marker-start');
+        if (edge._wireEnd) edge.style.markerEnd = 'none';
+        if (edge._wireStart) edge.style.markerStart = 'none';
+        list.push(edge);
+      }
+      svg._wired = true;
+      wired.push({ svg: svg, wires: list, done: false });
+      if (wireRaf) window.cancelAnimationFrame(wireRaf);
+      wireRaf = window.requestAnimationFrame(updateWires);
+    }
+
+    window.addEventListener('scroll', function () {
+      if (wireRaf || !wired.length) return;
+      wireRaf = window.requestAnimationFrame(updateWires);
+    }, { passive: true, signal: signal });
+
+    window.addEventListener('resize', function () {
+      if (wireRaf || !wired.length) return;
+      wireRaf = window.requestAnimationFrame(updateWires);
+    }, { passive: true, signal: signal });
+
+    signal.addEventListener('abort', function () {
+      if (wireRaf) window.cancelAnimationFrame(wireRaf);
+      wireRaf = 0;
+    });
+
     function ensureDialog() {
       var existing = document.getElementById('diagram-dialog');
       if (existing) return existing;
@@ -157,6 +250,7 @@
       downloadBtn.addEventListener('click', function () {
         if (!view.svg) return;
         var clone = view.svg.cloneNode(true);
+        settleWires(clone);
         clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
         clone.setAttribute('width', String(view.width));
         clone.setAttribute('height', String(view.height));
@@ -284,6 +378,7 @@
       view.svg = svg;
 
       var clone = svg.cloneNode(true);
+      settleWires(clone);
       clone.removeAttribute('style');
       clone.setAttribute('width', String(view.width));
       clone.setAttribute('height', String(view.height));
@@ -386,6 +481,7 @@
           }
           var pre = svg.closest('pre.mermaid');
           if (pre) enhance(pre, svg, j);
+          armWires(svg);
         }
       });
     }

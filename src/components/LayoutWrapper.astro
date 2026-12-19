@@ -6,6 +6,7 @@ import Header from './Header.astro';
 import Footer from './Footer.astro';
 import Analytics from './Analytics.astro';
 import ScrollTop from './ScrollTop.astro';
+import ScrollBus from './ScrollBus.astro';
 
 interface Props {
   title?: string;
@@ -141,5 +142,6 @@ const fullImage = new URL(image, siteUrl).href;
     </main>
     <Footer />
     <ScrollTop />
-</body>
+    <ScrollBus />
+  </body>
 </html>

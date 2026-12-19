@@ -18,7 +18,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
   url="/series/"
 >
   <SectionContainer>
-    <div class="mb-10 border-b-4 border-ink pb-4 dark:border-paper">
+    <div id="series-index" data-bus-station data-bus-label="Series" class="mb-10 border-b-4 border-ink pb-4 dark:border-paper">
       <h1 class="font-display font-black uppercase tracking-tight text-4xl text-ink dark:text-paper sm:text-5xl">
         Series
       </h1>
@@ -52,6 +52,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
         const firstHref = `/blog/${parts[0].slug}/`;
         return (
           <article
+            id={`series-${slug}`}
+            data-bus-station
+            data-bus-label={group.name}
             class="series-rack border-2 border-ink bg-white shadow-brutal-md dark:border-paper dark:bg-ink"
             data-series-rack
             data-series-slug={slug}

@@ -51,7 +51,7 @@ const resumeData = {
   </div>
 
   <!-- Hero -->
-  <section class="border-b-4 border-ink dark:border-paper">
+  <section id="overview" data-bus-station data-bus-label="Overview" class="border-b-4 border-ink dark:border-paper">
     <Hero />
   </section>
 
@@ -111,7 +111,7 @@ const resumeData = {
 
   <!-- Featured post -->
   {featured && (
-    <SectionContainer>
+    <SectionContainer id="featured" station="Featured">
       <div class="border-2 border-ink bg-yellow p-6 shadow-brutal-lg dark:border-paper sm:p-8 reveal">
         <div class="flex flex-wrap items-center gap-3">
           <span class="border-2 border-ink bg-pink px-2 py-1 font-mono text-xs font-bold uppercase text-ink dark:border-paper dark:bg-pink dark:text-ink">
@@ -137,7 +137,7 @@ const resumeData = {
   )}
 
   <!-- Recent posts -->
-  <SectionContainer>
+  <SectionContainer id="latest" station="Latest writing">
     <div class="flex items-end justify-between gap-4 border-b-4 border-ink pb-4 dark:border-paper">
       <h2 class="font-display font-black uppercase tracking-tight text-3xl text-ink dark:text-paper sm:text-4xl">
         Latest writing

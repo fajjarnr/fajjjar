@@ -41,7 +41,12 @@ const reading = new Map(posts.map((post) => [post.slug, readingTime(post.body)])
     <PageTitle title="Blog" description={`${posts.length} posts and counting`} />
 
     <!-- Search + flight recorder controls -->
-    <div class="mb-10">
+    <div
+      id="blog-filters"
+      data-bus-station
+      data-bus-label="Filters"
+      class="mb-10"
+    >
       <label for="post-filter" class="mb-2 block font-mono text-xs font-bold uppercase tracking-tight text-ink/70 dark:text-paper/70">
         Filter posts
       </label>
@@ -170,7 +175,7 @@ const reading = new Map(posts.map((post) => [post.slug, readingTime(post.body)])
     </div>
 
     <!-- One list for every post; featured leads as a full-width card -->
-    <ul id="post-list" class="grid gap-6 sm:grid-cols-2">
+    <ul id="post-list" data-bus-station data-bus-label="All posts" class="grid gap-6 sm:grid-cols-2">
       {posts.map((post, index) => {
         const isFeatured = index === 0;
         const minutes = reading.get(post.slug) ?? readingTime(post.body);

@@ -74,6 +74,9 @@ const defaultTag =
     <PageTitle title="Tags" description={`${tags.length} tags across all posts`} />
 
     <div
+      id="tag-topology"
+      data-bus-station
+      data-bus-label="Topology"
       class="readout readout--info tag-topology mb-12"
       data-tag-map
       data-tag-default={defaultTag.slug}
@@ -187,7 +190,12 @@ const defaultTag =
       </div>
     </div>
 
-    <div class="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2 dark:border-paper">
+    <div
+      id="tag-index"
+      data-bus-station
+      data-bus-label="All tags"
+      class="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2 dark:border-paper"
+    >
       <h2 class="font-display text-lg font-black uppercase tracking-tight text-ink dark:text-paper">
         All tags
       </h2>

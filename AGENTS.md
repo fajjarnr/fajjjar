@@ -107,6 +107,15 @@ seriesPart: number      # order within the series; falls back to date order
   the illustrative fault once, `Inject fault` replays, and a pause/play toggle
   stops the idle sync pulse. Controls and the loop stay hidden without JS; the
   OG card renders `interactive={false}` so the still stays still.
+- **Scroll bus (no library)**: `src/components/ScrollBus.astro` mounts a fixed
+  left-edge rail mapped to `[data-bus-station]` landmarks or article `h2`
+  headings (max 10, 44px stations, hover/focus labels): Telemetry Cyan
+  progress fill, State Yellow carriage, and a bottom-left telemetry chip that
+  appears only while scrolling (percentage, direction, PX/S velocity, 5-cell
+  meter) and hides 900ms after the last scroll. `MermaidDiagrams.astro` wires
+  solid flowchart/sequence edges to draw as figures cross the viewport; viewer
+  and export clones settle fully wired. Reduced motion keeps a static progress
+  rail and drops velocity and transitions; all hidden without JS.
 - **Reading state layer**: the home page mounts a Resume band (`data-resume`)
   that picks, from `read-posts` + `series-read:*`, the next unread part of an
   in-progress series, else the first part of an unstarted series, else the
