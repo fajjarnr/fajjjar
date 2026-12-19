@@ -25,12 +25,7 @@ const targetOf = (link: string) => link.replace(/^https?:\/\//, '').replace(/\/+
         const accent = accentCycle[i % accentCycle.length];
         const target = targetOf(project.data.link);
         return (
-          <li
-            id={`project-${i + 1}`}
-            data-bus-station
-            data-bus-label={project.data.title}
-            class="group border-2 border-ink bg-white shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink"
-          >
+          <li class="group border-2 border-ink bg-white shadow-brutal-md transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-brutal-xs dark:border-paper dark:bg-ink">
             <article class="flex h-full flex-col">
               <header class="flex items-center gap-2 border-b-2 border-ink px-4 py-2.5 dark:border-paper">
                 <span class={`shrink-0 border-2 border-ink px-2 py-0.5 font-mono text-xs font-black uppercase text-ink dark:border-paper ${accent}`}>
