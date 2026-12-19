@@ -120,7 +120,7 @@ seriesPart: number      # order within the series; falls back to date order
   `aria-current="page"` on server render and after each `astro:page-load`.
   Reduced motion disables the root animation and clip-path.
 - **Career rack & patch bay**: `/about/` renders as a 5-unit rack elevation
-  (U01–U05 rail, `CURRENT` chip, CERT-01..06 rows, skill ports linking to
+  (U01–U05 rail, `CURRENT` chip, CERT-01..08 rows, skill ports linking to
   existing `/tags/<slug>/` pages); `/projects/` renders patch-bay modules
   (`P-0n` chip, `Target · host/path` readout, port squares, 44px Open project
   button). Both are static server markup.
